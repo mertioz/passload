@@ -109,8 +109,8 @@ public partial class MainWindow
     private void ShowLicenses(object sender, RoutedEventArgs e)
     {
         var assembly = Assembly.GetExecutingAssembly();
-        var sections = new List<string>();
-        foreach (var name in assembly.GetManifestResourceNames().Where(n => n.EndsWith(".txt") || n.EndsWith(".LICENSE")))
+        var sections = new List<string> { ProjectLicense.Read() };
+        foreach (var name in assembly.GetManifestResourceNames().Where(n => n.EndsWith(".txt", StringComparison.Ordinal)))
         {
             using var reader = new StreamReader(assembly.GetManifestResourceStream(name)!);
             sections.Add(reader.ReadToEnd().Trim());

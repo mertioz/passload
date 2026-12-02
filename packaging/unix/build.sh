@@ -6,19 +6,26 @@ binary=$2
 out=$3
 version=$("$binary" --version)
 source_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-license="$source_dir/../../LICENSE"
+repo_dir=$(cd -- "$source_dir/../.." && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/passload-package.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT
-mkdir -p "$out" "$work/archive"
+install_licenses() {
+  local destination=$1
+  mkdir -p "$destination/third-party"
+  install -m 0644 "$repo_dir/LICENSE" "$repo_dir/NOTICE" "$destination/"
+  install -m 0644 "$repo_dir/licenses/"{ASP.NET-Notices,DotNet-MIT,DotNet-Notices,Mono.Nat-MIT}.txt "$destination/third-party/"
+}
+
+mkdir -p "$out"
+install_licenses "$work/archive"
 install -m 0755 "$binary" "$work/archive/passload"
-install -m 0644 "$license" "$work/archive/LICENSE"
-tar -czf "$out/passload-$rid.tar.gz" -C "$work/archive" passload LICENSE
+tar -czf "$out/passload-$rid.tar.gz" -C "$work/archive" passload LICENSE NOTICE third-party
 
 if [[ "$rid" == osx-* ]]; then
   stage="$work/pkg"
-  mkdir -p "$stage/bin" "$stage/libexec/passload" "$stage/share/licenses/passload"
+  mkdir -p "$stage/bin" "$stage/libexec/passload"
   install -m 0755 "$binary" "$stage/libexec/passload/passload"
-  install -m 0644 "$license" "$stage/share/licenses/passload/LICENSE"
+  install_licenses "$stage/share/licenses/passload"
   ln -s ../libexec/passload/passload "$stage/bin/passload"
   pkgbuild --root "$stage" --identifier site.aymen.passload --version "$version" \
     --install-location /usr/local --ownership recommended "$out/passload-$rid.pkg"
@@ -36,7 +43,8 @@ install -Dm0755 "$binary" "$stage/usr/lib/passload/passload"
 install -Dm0644 "$source_dir/site.aymen.Passload.desktop" "$stage/usr/share/applications/site.aymen.Passload.desktop"
 install -Dm0644 "$source_dir/site.aymen.Passload.metainfo.xml" "$stage/usr/share/metainfo/site.aymen.Passload.metainfo.xml"
 install -Dm0644 "$source_dir/site.aymen.Passload.png" "$stage/usr/share/icons/hicolor/128x128/apps/site.aymen.Passload.png"
-install -Dm0644 "$license" "$stage/usr/share/doc/passload/copyright"
+install_licenses "$stage/usr/share/doc/passload"
+install -m 0644 "$repo_dir/NOTICE" "$stage/usr/share/doc/passload/copyright"
 mkdir -p "$stage/usr/bin" "$stage/DEBIAN"
 ln -s ../lib/passload/passload "$stage/usr/bin/passload"
 printf 'deb\n' > "$stage/usr/lib/passload/package-format"
@@ -58,8 +66,9 @@ rpm_stage="$work/rpm-files"
 mkdir -p "$rpm_stage"
 cp -a "$stage/usr" "$rpm_stage/"
 printf 'rpm\n' > "$rpm_stage/usr/lib/passload/package-format"
-install -Dm0644 "$license" "$rpm_stage/usr/share/licenses/passload/LICENSE"
 rm -- "$rpm_stage/usr/share/doc/passload/copyright"
+mkdir -p "$rpm_stage/usr/share/licenses"
+mv -- "$rpm_stage/usr/share/doc/passload" "$rpm_stage/usr/share/licenses/passload"
 rpmbuild -bb --target "$rpm_arch" --define "_topdir $work/rpm" \
   --define "passload_source $rpm_stage" --define "passload_version $version" "$source_dir/passload.spec"
 cp "$work/rpm/RPMS/$rpm_arch/passload-$version-1.$rpm_arch.rpm" "$out/passload-$rid.rpm"

@@ -36,6 +36,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Files]
 Source: "{#PassloadBinary}"; DestDir: "{app}"; DestName: "Passload.exe"
 Source: "..\..\LICENSE"; DestDir: "{app}"
+Source: "..\..\NOTICE"; DestDir: "{app}"
 
 [Icons]
 Name: "{autoprograms}\Passload"; Filename: "{app}\Passload.exe"; WorkingDir: "{app}"

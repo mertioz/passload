@@ -17,7 +17,7 @@
     <p xml:lang="zh-CN">为所选文件创建临时下载链接。接收方直接从你的设备下载文件。</p>
   </description>
   <metadata_license>MIT</metadata_license>
-  <project_license>MIT</project_license>
+  <project_license>Apache-2.0</project_license>
   <developer id="site.aymen">
     <name>mertioz</name>
   </developer>

@@ -6,6 +6,9 @@ on:
     paths:
       - '.github/workflows/portable.yml'
       - 'Directory.Build.props'
+      - 'LICENSE'
+      - 'NOTICE'
+      - 'licenses/**'
       - 'packaging/**'
       - 'src/Passload/**'
       - 'src/Passload.Cli/**'
@@ -50,6 +53,9 @@ jobs:
         run: |
           app="$RUNNER_TEMP/bin/passload"
           "$app" --version
+          "$app" --license > "$RUNNER_TEMP/passload-license"
+          grep -qF 'Version 2.0, January 2004' "$RUNNER_TEMP/passload-license"
+          grep -qFx 'Copyright 2026 mertioz' "$RUNNER_TEMP/passload-license"
           printf '%s\n' 'Passload portable smoke test' > "$RUNNER_TEMP/fixture.txt"
           "$app" --local "$RUNNER_TEMP/fixture.txt" > "$RUNNER_TEMP/link" &
           sender=$!
@@ -72,7 +78,11 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends rpm desktop-file-utils
       - name: Construire les installateurs et l’archive
         shell: bash
-        run: bash packaging/unix/build.sh "$RID" "$RUNNER_TEMP/bin/passload" "$RUNNER_TEMP/packages"
+        run: |
+          bash packaging/unix/build.sh "$RID" "$RUNNER_TEMP/bin/passload" "$RUNNER_TEMP/packages"
+          archive="$RUNNER_TEMP/packages/passload-$RID.tar.gz"
+          tar -xOf "$archive" LICENSE | cmp - LICENSE
+          tar -xOf "$archive" NOTICE | cmp - NOTICE
       - name: Vérifier l’installation Linux
         if: runner.os == 'Linux'
         shell: bash
@@ -84,6 +94,8 @@ jobs:
           test "$(/usr/bin/passload --version)" = "$version"
           desktop-file-validate /usr/share/applications/site.aymen.Passload.desktop
           test "$(cat /usr/lib/passload/package-format)" = deb
+          cmp /usr/share/doc/passload/LICENSE LICENSE
+          cmp /usr/share/doc/passload/NOTICE NOTICE
           sudo dpkg -r passload
           root="$RUNNER_TEMP/rpm-test"
           mkdir -p "$root"
@@ -92,6 +104,9 @@ jobs:
           test "$(sudo rpm --root "$root" -q --qf '%{VERSION}' passload)" = "$version"
           test "$("$root/usr/bin/passload" --version)" = "$version"
           test "$(cat "$root/usr/lib/passload/package-format")" = rpm
+          test "$(sudo rpm --root "$root" -q --qf '%{LICENSE}' passload)" = Apache-2.0
+          cmp "$root/usr/share/licenses/passload/LICENSE" LICENSE
+          cmp "$root/usr/share/licenses/passload/NOTICE" NOTICE
       - name: Vérifier l’installation macOS
         if: runner.os == 'macOS'
         shell: bash
@@ -100,6 +115,8 @@ jobs:
           sudo installer -pkg "$RUNNER_TEMP/packages/passload-$RID.pkg" -target /
           pkgutil --pkg-info site.aymen.passload
           test "$(/usr/local/bin/passload --version)" = "$version"
+          cmp /usr/local/share/licenses/passload/LICENSE LICENSE
+          cmp /usr/local/share/licenses/passload/NOTICE NOTICE
       - name: Attester les fichiers Linux avec Sigstore
         if: runner.os == 'Linux'
         uses: actions/attest@v4
@@ -146,6 +163,11 @@ jobs:
           if ($registration.DisplayName -ne 'Passload') { throw 'Entrée Applications installées absente.' }
           $installed = Join-Path $directory 'Passload.exe'
           if ((Get-FileHash $installed).Hash -ne (Get-FileHash (Join-Path $out 'Passload.exe')).Hash) { throw 'Exécutable installé différent.' }
+          foreach ($document in @('LICENSE', 'NOTICE')) {
+            if ((Get-FileHash -LiteralPath (Join-Path $directory $document)).Hash -ne (Get-FileHash -LiteralPath $document).Hash) {
+              throw "Document de licence absent ou différent ($document)."
+            }
+          }
           $entry = Join-Path ([Environment]::GetFolderPath('Programs')) 'Passload.lnk'
           if (!(Test-Path -LiteralPath $entry)) { throw 'Raccourci du menu Démarrer absent.' }
           $uninstall = Start-Process -FilePath (Join-Path $directory 'unins000.exe') -ArgumentList $silent -WindowStyle Hidden -Wait -PassThru

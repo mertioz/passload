@@ -2,7 +2,8 @@
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>1.6.2</Version>
+    <Version>1.6.3</Version>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <Authors>mertioz</Authors>
     <Product>Passload</Product>
     <Copyright>Copyright © 2026 mertioz</Copyright>

@@ -13,6 +13,7 @@ if (args is [] or ["--help"] or ["-h"])
         passload [options] {Locale.Text("CliFileArg")} [{Locale.Text("CliFileArg")} ...]
         passload --receive {Locale.Text("CliLinkArg")} {Locale.Text("CliDestinationArg")}
         passload --check-update
+        passload --license
 
         --local              {Locale.Text("CliLocal")}
         --duration 1h        {Locale.Text("CliDuration")}
@@ -29,6 +30,12 @@ if (args is [] or ["--help"] or ["-h"])
 if (args is ["--version"])
 {
     Console.WriteLine(GitHubUpdates.CurrentVersion.ToString(3));
+    return 0;
+}
+
+if (args is ["--license"])
+{
+    Console.WriteLine(ProjectLicense.Read());
     return 0;
 }
 

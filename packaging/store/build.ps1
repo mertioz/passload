@@ -21,7 +21,9 @@ $config = "$staging.priconfig.xml"
 $assets = [IO.Directory]::CreateDirectory((Join-Path $staging 'Assets')).FullName
 try {
     Copy-Item -LiteralPath $binaryPath -Destination (Join-Path $staging 'Passload.exe')
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../../LICENSE') -Destination $staging
+    foreach ($document in @('LICENSE', 'NOTICE')) {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot "../../$document") -Destination $staging
+    }
     $manifest = [xml](Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'AppxManifest.xml'))
     $manifest.Package.Identity.Version = "$Version.0"
     $manifest.Save((Join-Path $staging 'AppxManifest.xml'))

@@ -107,4 +107,6 @@ Le workflow manuel **Partage par IP publique** vérifie un lien de démonstratio
 
 ## Licence
 
-Le code de Passload est publié sous [licence MIT](LICENSE). Les notices des bibliothèques et de la police sont disponibles dans le [dossier des licences](licenses) et dans **Connexion → Licences du logiciel**.
+Passload est distribué sous [licence Apache 2.0](LICENSE). Consultez le fichier [NOTICE](NOTICE) pour l’attribution et le [dossier des licences](licenses) pour les composants tiers.
+
+Sous Windows, ouvrez **Paramètres → Licences du logiciel**. Sous Linux et macOS, `passload --license` affiche le texte de la licence de Passload et son attribution.

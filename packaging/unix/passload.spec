@@ -6,7 +6,7 @@ Name: passload
 Version: %{passload_version}
 Release: 1
 Summary: Temporary direct file sharing
-License: MIT
+License: Apache-2.0
 URL: https://github.com/mertioz/passload
 AutoReqProv: no
 Requires: glibc, libgcc, libstdc++, krb5-libs, libicu, openssl-libs, zlib, ca-certificates
@@ -24,4 +24,4 @@ cp -a "%{passload_source}/." "%{buildroot}/"
 /usr/share/applications/site.aymen.Passload.desktop
 /usr/share/metainfo/site.aymen.Passload.metainfo.xml
 /usr/share/icons/hicolor/128x128/apps/site.aymen.Passload.png
-%license /usr/share/licenses/passload/LICENSE
+%license /usr/share/licenses/passload/
