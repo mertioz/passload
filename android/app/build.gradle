@@ -1,0 +1,65 @@
+plugins {
+    id 'com.android.application' version '8.13.2'
+}
+
+android {
+    namespace 'site.aymen.passload'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'site.aymen.passload'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    def signingStore = providers.environmentVariable('PASSLOAD_ANDROID_STORE').orNull
+    def signingPassword = providers.environmentVariable('PASSLOAD_ANDROID_PASSWORD').orNull
+    signingConfigs {
+        if (signingStore && signingPassword) {
+            release {
+                storeFile file(signingStore)
+                storeType 'PKCS12'
+                storePassword signingPassword
+                keyAlias 'passload'
+                keyPassword signingPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (signingStore && signingPassword) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+def projectRoot = rootProject.projectDir.parentFile
+def sharedAssets = layout.buildDirectory.dir('generated/passloadAssets')
+def collectSharedAssets = tasks.register('collectSharedAssets', Sync) {
+    into sharedAssets
+    from(new File(projectRoot, 'docs/recevoir')) {
+        include 'language.js', 'locales.json', 'wire.js', 'pipe.js', 'socket-meeting.js'
+        into 'engine'
+    }
+    from(new File(projectRoot, 'src/Passload.Core/Peer/host.js')) { into 'engine' }
+    from(new File(projectRoot, 'src/Passload.Core/Locales')) { into 'languages' }
+    from(new File(projectRoot, 'src/Passload.Core/Recipient.html'))
+    from(new File(projectRoot, 'docs/recevoir/style.css'))
+    from(projectRoot) { include 'LICENSE', 'NOTICE' }
+}
+android.sourceSets.main.assets.srcDir sharedAssets
+tasks.named('preBuild').configure { dependsOn collectSharedAssets }
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.16.0'
+    implementation 'org.nanohttpd:nanohttpd:2.3.1'
+}

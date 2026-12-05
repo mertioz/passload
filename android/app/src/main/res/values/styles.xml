@@ -1,0 +1,12 @@
+<resources>
+    <style name="PassloadTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FAFAF9</item>
+        <item name="android:colorAccent">#202120</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:statusBarColor">#FAFAF9</item>
+        <item name="android:navigationBarColor">#FAFAF9</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>

@@ -10,6 +10,12 @@ Partagez un ou plusieurs fichiers depuis Windows, Linux ou macOS avec un lien te
 
 Cet installateur ajoute Passload au menu Démarrer et à **Applications installées**. L’[exécutable portable](https://github.com/mertioz/passload/releases/latest/download/Passload.exe) se lance directement depuis son dossier.
 
+### Android
+
+**[Télécharger Passload pour Android](https://github.com/mertioz/passload/releases/download/android-v1.0.0/Passload-Android.apk)**
+
+L’APK signé s’installe sur Android 8 ou une version ultérieure.
+
 ### Linux
 
 | Format | x64 | ARM64 |
@@ -59,6 +65,12 @@ Une IP peut être partagée par plusieurs personnes ou changer. Les pages ouvert
 
 Ouvrez le lien complet dans un navigateur récent ou collez-le dans **Recevoir** sur un deuxième PC Windows. Les boutons permettent de choisir un fichier ou **Tout télécharger en ZIP**. Le ZIP est construit au fil de l’envoi et les fichiers homonymes conservent des entrées distinctes.
 
+## Envoyer et recevoir sous Android
+
+Dans **Envoyer**, sélectionnez vos fichiers, choisissez le réseau et la durée, puis créez le lien. **Liens** permet de le copier, de le partager, de modifier son nom et sa description, ou de consulter ses téléchargements. La notification maintient le partage actif en arrière-plan.
+
+Le réseau privé permet de télécharger sur le même Wi-Fi. Le réseau public utilise WebRTC en priorité. Le secours HTTPS dépend de l’accessibilité de l’adresse du téléphone. Dans **Recevoir**, les liens directs sont vérifiés par empreinte et les liens publics WebRTC s’ouvrent dans le navigateur.
+
 ## Réseau public
 
 Le lien ouvre la page statique `transfer.aymen.site` en HTTPS. Les appareils utilisent le service public Piping Server pour échanger des messages de connexion chiffrés. STUN aide WebRTC à découvrir les chemins disponibles. Les fichiers passent directement entre les appareils. Si WebRTC est bloqué, le bouton **Ouvrir le téléchargement HTTPS** ouvre la page servie par le PC expéditeur. [WebRTC](https://www.w3.org/TR/webrtc/) · [Piping Server](https://github.com/nwtgck/piping-server)
@@ -104,6 +116,10 @@ dotnet publish src/Passload/Passload.csproj -c Release -r win-x64 -p:PublishProf
 Les tests locaux vérifient notamment l’expiration, la révocation, les réponses HTTPS, le ZIP et les redirections simulées. L’option `--network` du programme de vérification teste aussi l’interface réseau et l’ouverture temporaire d’un port avec un fichier de démonstration. Le workflow **Installateurs Passload** construit et vérifie les installations Windows, Linux et macOS. [Confidentialité](PRIVACY.md)
 
 Le workflow manuel **Partage par IP publique** vérifie un lien de démonstration depuis un autre réseau. Il bloque les téléchargements HTTPS pendant le test WebRTC, puis désactive WebRTC pour vérifier le secours sur la même adresse.
+
+### Compiler Android
+
+Ouvrez le dossier `android` dans Android Studio avec le SDK Android 36 et un JDK 17 ou ultérieur. Le wrapper Gradle peut également construire l’APK de développement avec `:app:assembleDebug`.
 
 ## Licence
 
