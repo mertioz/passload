@@ -108,6 +108,11 @@ internal static class DeviceCheck
             timeout.CancelAfter(220);
             try { return (await udp.ReceiveAsync(timeout.Token)).Buffer.SequenceEqual(expected); }
             catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
+            catch (SocketException ex) when (ex.SocketErrorCode is SocketError.ConnectionReset or SocketError.ConnectionRefused)
+            {
+                // The old listener can have closed before the replacement has bound its port.
+                await Task.Delay(150, token);
+            }
         }
         return false;
     }
