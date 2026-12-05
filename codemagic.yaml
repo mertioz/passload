@@ -21,7 +21,7 @@ workflows:
           print(next((d["udid"] for d in phones if "Pro Max" in d["name"]), phones[0]["udid"]))')
           xcrun simctl boot "$simulator" 2>/dev/null || true
           xcrun simctl bootstatus "$simulator" -b
-          xcrun simctl status_bar "$simulator" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState unplugged --batteryLevel 100
+          xcrun simctl status_bar "$simulator" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState discharging --batteryLevel 100 || true
           xcodebuild test -project ios/Passload.xcodeproj -scheme Passload \
             -destination "platform=iOS Simulator,id=$simulator" -parallel-testing-enabled NO \
             -derivedDataPath build/ios-preview -resultBundlePath build/Passload.xcresult CODE_SIGNING_ALLOWED=NO
