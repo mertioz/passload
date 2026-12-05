@@ -1,4 +1,28 @@
 workflows:
+  passload-ios-store:
+    name: Passload iOS — archive App Store
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: site.aymen.passload
+    scripts:
+      - name: Générer le projet Xcode
+        script: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          bash ios/prepare.sh
+      - name: Signer et exporter l’IPA
+        script: |
+          set -euo pipefail
+          cd ios
+          xcode-project use-profiles
+          xcode-project build-ipa --project Passload.xcodeproj --scheme Passload
+    artifacts:
+      - ios/build/ios/ipa/*.ipa
+      - build/ios/ipa/*.ipa
+
   passload-ios-preview:
     name: Passload iOS — vérifications et captures
     instance_type: mac_mini_m2
@@ -31,27 +55,3 @@ workflows:
       - build/ios-screenshots/**
       - build/Passload.xcresult
       - build/ios-preview/Build/Products/Debug-iphonesimulator/Passload.app
-
-  passload-ios-store:
-    name: Passload iOS — archive App Store
-    instance_type: mac_mini_m2
-    max_build_duration: 30
-    environment:
-      xcode: latest
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: site.aymen.passload
-    scripts:
-      - name: Générer le projet Xcode
-        script: |
-          command -v xcodegen >/dev/null || brew install xcodegen
-          bash ios/prepare.sh
-      - name: Signer et exporter l’IPA
-        script: |
-          set -euo pipefail
-          cd ios
-          xcode-project use-profiles
-          xcode-project build-ipa --project Passload.xcodeproj --scheme Passload
-    artifacts:
-      - ios/build/ios/ipa/*.ipa
-      - build/ios/ipa/*.ipa
