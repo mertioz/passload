@@ -11,9 +11,11 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -31,6 +33,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
@@ -52,18 +55,18 @@ public final class MainActivity extends Activity {
     private enum Page { SEND, RECEIVE, LINKS, DEVICES }
 
     private record Palette(int style, int paper, int surface, int ink, int muted, int line,
-                           int selected, int notice, int warning, int ripple, int primaryRipple) {
+                           int selected, int selection, int notice, int warning, int ripple, int primaryRipple) {
         static final Palette DAY = new Palette(R.style.PassloadTheme, 0xFFFAFAF9, 0xFFFFFFFF, 0xFF202120,
-            0xFF5E615E, 0xFFDFE1DE, 0xFFE9EAE7, 0xFFE9EDE7, 0xFFFFEEE1, 0x16000000, 0x35FFFFFF);
+            0xFF5E615E, 0xFFDFE1DE, 0xFFE9EAE7, 0xFFDEE8F4, 0xFFE9EDE7, 0xFFFFEEE1, 0x16000000, 0x35FFFFFF);
         static final Palette NIGHT = new Palette(R.style.PassloadNightTheme, 0xFF181918, 0xFF212321, 0xFFEFEEEC,
-            0xFFB5B8B2, 0xFF3B3D39, 0xFF30332F, 0xFF252D26, 0xFF3A2A21, 0x23FFFFFF, 0x26000000);
+            0xFFB5B8B2, 0xFF3B3D39, 0xFF30332F, 0xFF3D4B5D, 0xFF252D26, 0xFF3A2A21, 0x23FFFFFF, 0x26000000);
     }
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final LinkedHashMap<Uri, Share.Source> draft = new LinkedHashMap<>();
     private Page page = Page.SEND;
     private CopyText copy;
-    private LinearLayout root, navigation, content;
+    private LinearLayout root, navigation, tabs, content;
     private ScrollView scroll;
     private View rule;
     private TextView message;
@@ -153,6 +156,11 @@ public final class MainActivity extends Activity {
         navigation = new LinearLayout(this);
         navigation.setGravity(Gravity.CENTER_VERTICAL);
         navigation.setPadding(dp(12), dp(6), dp(12), dp(6));
+        var tabScroller = new HorizontalScrollView(this);
+        tabScroller.setHorizontalScrollBarEnabled(false);
+        tabs = row();
+        tabScroller.addView(tabs, new HorizontalScrollView.LayoutParams(-2, -1));
+        navigation.addView(tabScroller, new LinearLayout.LayoutParams(0, -1, 1));
         root.addView(navigation, new LinearLayout.LayoutParams(-1, dp(62)));
         rule = new View(this);
         root.addView(rule, new LinearLayout.LayoutParams(-1, dp(1)));
@@ -224,13 +232,12 @@ public final class MainActivity extends Activity {
 
     private void render() {
         if (isDestroyed()) return;
-        navigation.removeAllViews();
+        tabs.removeAllViews();
         addTab(Page.SEND, "Send");
         addTab(Page.RECEIVE, "Receive");
         addTab(Page.LINKS, "Links");
         addTab(Page.DEVICES, "ComputerTab");
-        View space = new View(this);
-        navigation.addView(space, new LinearLayout.LayoutParams(0, 1, 1));
+        if (navigation.getChildCount() > 1) navigation.removeViewAt(1);
         android.widget.ImageView settings = new android.widget.ImageView(this);
         settings.setImageResource(R.drawable.ic_settings);
         settings.setColorFilter(palette.ink);
@@ -240,7 +247,9 @@ public final class MainActivity extends Activity {
             shape(palette.surface, 0, 12)));
         settings.setFocusable(true);
         settings.setOnClickListener(v -> settings());
-        navigation.addView(settings, new LinearLayout.LayoutParams(dp(46), dp(46)));
+        var settingsLayout = new LinearLayout.LayoutParams(dp(48), dp(48));
+        settingsLayout.leftMargin = dp(4);
+        navigation.addView(settings, settingsLayout);
 
         content.removeAllViews();
         switch (page) {
@@ -259,11 +268,16 @@ public final class MainActivity extends Activity {
             render();
             scroll.scrollTo(0, 0);
         });
-        tab.setTextColor(page == target ? palette.ink : palette.muted);
+        boolean selected = page == target;
+        tab.setSelected(selected);
+        tab.setSingleLine(true);
+        tab.setTextColor(selected ? palette.ink : palette.muted);
         if (target == Page.DEVICES) tab.setContentDescription(copy.text("MyComputer"));
-        tab.setBackground(shape(page == target ? palette.selected : palette.paper, 0, 10));
+        tab.setBackground(new RippleDrawable(ColorStateList.valueOf(palette.ripple),
+            shape(selected ? palette.selected : palette.paper, 0, 10), null));
         tab.setPadding(dp(11), 0, dp(11), 0);
-        navigation.addView(tab, new LinearLayout.LayoutParams(-2, dp(42)));
+        tabs.addView(tab, new LinearLayout.LayoutParams(-2, dp(48)));
+        if (selected) tab.post(() -> tab.requestRectangleOnScreen(new Rect(0, 0, tab.getWidth(), tab.getHeight())));
     }
 
     private void sharedToComputer(Intent intent) {
@@ -528,16 +542,22 @@ public final class MainActivity extends Activity {
         add(times, label(copy.text("Expiration"), 13, palette.muted), 0);
         add(times, choice(new String[]{copy.text("FifteenMinutes"), copy.text("OneHour"), copy.text("OneDay"), copy.text("SevenDays")},
             duration, value -> duration = value), 5);
-        options.addView(modes, new LinearLayout.LayoutParams(0, -2, 1));
-        LinearLayout.LayoutParams timeLayout = new LinearLayout.LayoutParams(0, -2, .8f);
-        timeLayout.leftMargin = dp(12);
-        options.addView(times, timeLayout);
+        var display = getResources().getConfiguration();
+        if (display.screenWidthDp / display.fontScale < 280) {
+            options.setOrientation(LinearLayout.VERTICAL);
+            add(options, modes, 0);
+            add(options, times, 10);
+        } else {
+            options.addView(modes, new LinearLayout.LayoutParams(0, -2, 1));
+            var timeLayout = new LinearLayout.LayoutParams(0, -2, .8f);
+            timeLayout.leftMargin = dp(12);
+            options.addView(times, timeLayout);
+        }
         add(content, options, 17);
         add(content, action(detail.title().isEmpty() ? copy.text("ShareDetails") : detail.title(), false,
             () -> editDetails(null)), 10);
         TextView create = action(copy.text(sending ? "CreatingLink" : "CreateLink"), true, this::beginSharing);
         create.setEnabled(!sending && !draft.isEmpty());
-        create.setAlpha(create.isEnabled() ? 1f : .45f);
         add(content, create, 11);
         TextView hint = label(copy.text("KeepPhoneOn"), 13, palette.muted);
         hint.setGravity(Gravity.CENTER);
@@ -723,7 +743,6 @@ public final class MainActivity extends Activity {
         add(content, input, 17);
         TextView open = action(copy.text(working ? "ConnectingToSender" : "OpenLink"), true, this::openReceived);
         open.setEnabled(!working);
-        open.setAlpha(working ? .45f : 1f);
         add(content, open, 11);
 
         if (receivedAddress != null && receivedAddress.browser() != null && received == null && !working) {
@@ -953,6 +972,7 @@ public final class MainActivity extends Activity {
         field.setTextSize(15);
         field.setTextColor(palette.ink);
         field.setHintTextColor(palette.muted);
+        field.setHighlightColor(palette.selection);
         field.setPadding(dp(11), dp(11), dp(11), dp(11));
         field.setMinHeight(dp(48));
         field.setBackground(shape(palette.surface, palette.line, 9));
@@ -967,8 +987,13 @@ public final class MainActivity extends Activity {
         view.setPadding(dp(12), dp(5), dp(12), dp(5));
         view.setMinimumHeight(dp(44));
         view.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        view.setBackground(new RippleDrawable(ColorStateList.valueOf(primary ? palette.primaryRipple : palette.ripple),
-            shape(primary ? palette.ink : palette.surface, primary ? 0 : palette.line, 9), null));
+        int[] disabled = {-android.R.attr.state_enabled};
+        view.setTextColor(new ColorStateList(new int[][]{disabled, {}},
+            new int[]{palette.muted, primary ? palette.paper : palette.ink}));
+        var background = new StateListDrawable();
+        background.addState(disabled, shape(palette.selected, palette.line, 9));
+        background.addState(new int[0], shape(primary ? palette.ink : palette.surface, primary ? 0 : palette.line, 9));
+        view.setBackground(new RippleDrawable(ColorStateList.valueOf(primary ? palette.primaryRipple : palette.ripple), background, null));
         view.setFocusable(true);
         view.setOnClickListener(v -> click.run());
         return view;

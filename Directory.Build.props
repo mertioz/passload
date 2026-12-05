@@ -2,7 +2,7 @@
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>1.7.3</Version>
+    <Version>1.7.4</Version>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <Authors>mertioz</Authors>
     <Product>Passload</Product>

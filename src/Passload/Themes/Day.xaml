@@ -5,9 +5,11 @@
  <SolidColorBrush x:Key="Ink" Color="#202120"/>
  <SolidColorBrush x:Key="Muted" Color="#616362"/>
  <SolidColorBrush x:Key="Line" Color="#DCDDD9"/>
+ <SolidColorBrush x:Key="InputLine" Color="#858983"/>
  <SolidColorBrush x:Key="Hover" Color="#F5F5F2"/>
  <SolidColorBrush x:Key="Selected" Color="#EEEEEB"/>
+ <SolidColorBrush x:Key="Selection" Color="#DEE8F4"/>
  <SolidColorBrush x:Key="Notice" Color="#F1F3F0"/>
  <SolidColorBrush x:Key="Warning" Color="#FDF1E5"/>
- <SolidColorBrush x:Key="Focus" Color="#6884BA"/>
+ <SolidColorBrush x:Key="Focus" Color="#526B9B"/>
 </ResourceDictionary>

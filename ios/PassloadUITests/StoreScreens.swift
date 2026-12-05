@@ -22,8 +22,10 @@ final class StoreScreens: XCTestCase {
         choose("Night", from: "theme-picker", in: app)
         let theme = app.descendants(matching: .any)["theme-picker"].firstMatch
         XCTAssertTrue(theme.label.contains("Night") || (theme.value as? String) == "Night")
+        save("settings-night", app: app)
         choose("Day", from: "theme-picker", in: app)
         XCTAssertTrue(theme.label.contains("Day") || (theme.value as? String) == "Day")
+        save("settings-day", app: app)
         choose("System language", from: "language-picker", in: app)
         app.buttons["close-settings"].tap()
     }

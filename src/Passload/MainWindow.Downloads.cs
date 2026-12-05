@@ -57,6 +57,8 @@ public partial class MainWindow
         grid.SetResourceReference(Control.BackgroundProperty, "Canvas");
         grid.SetResourceReference(Control.BorderBrushProperty, "Line");
         grid.SetResourceReference(DataGrid.HorizontalGridLinesBrushProperty, "Line");
+        grid.Resources["DataGridRowSelectedBackgroundThemeBrush"] = FindResource("Selection");
+        grid.Resources["DataGridRowSelectedForegroundThemeBrush"] = FindResource("Ink");
         AutomationProperties.SetAutomationId(grid, "DownloadEntries");
         if (share is null) grid.Columns.Add(Column(Locale.Text("Share"), nameof(DownloadRow.Share), 1));
         grid.Columns.Add(Column(Locale.Text("File"), nameof(DownloadRow.File), 1.2));

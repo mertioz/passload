@@ -38,6 +38,10 @@ func L(_ key: String, locale: Locale? = nil) -> String {
     @StateObject private var shares = PublicShares()
 
     private var locale: Locale { Locale(identifier: Copy.resolve(language)) }
+    private var accent: Color {
+        night ? Color(red: 160.0 / 255, green: 180.0 / 255, blue: 211.0 / 255)
+              : Color(red: 82.0 / 255, green: 107.0 / 255, blue: 155.0 / 255)
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -56,7 +60,7 @@ func L(_ key: String, locale: Locale? = nil) -> String {
                 }
             }
             .preferredColorScheme(night ? .dark : .light)
-            .tint(night ? Color(red: 0.73, green: 0.88, blue: 0.78) : Color(red: 0.14, green: 0.34, blue: 0.25))
+            .tint(accent)
             .sheet(isPresented: $settings) {
                 NavigationStack {
                     Form {
@@ -95,6 +99,7 @@ func L(_ key: String, locale: Locale? = nil) -> String {
                     }
                 }
                 .preferredColorScheme(night ? .dark : .light)
+                .tint(accent)
             }
             .environment(\.locale, locale)
         }
