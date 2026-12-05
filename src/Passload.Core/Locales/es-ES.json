@@ -4,6 +4,7 @@
   "Receive": "Recibir",
   "Links": "Enlaces",
   "Settings": "Ajustes",
+  "PrivacyPolicy": "Política de privacidad",
   "ShareFiles": "Compartir archivos",
   "DropFiles": "Suelta los archivos aquí",
   "BrowseFiles": "Buscar archivos",
@@ -245,5 +246,13 @@
   "DeviceSelectionTooLarge": "Selecciona hasta 64 archivos y 32 000 caracteres.",
   "Theme": "Tema",
   "DayTheme": "Día",
-  "NightTheme": "Noche"
+  "NightTheme": "Noche",
+  "ConnectionUnavailable": "Conexión no disponible.",
+  "InvalidReply": "El destinatario ha enviado una respuesta no válida.",
+  "PickingFailed": "No se ha podido abrir el archivo.",
+  "Close": "Cerrar",
+  "IosKeepOpen": "Mantén Passload abierto mientras el enlace esté activo.",
+  "IosLocalAddress": "Dirección IP local del ordenador (opcional)",
+  "IosLocalAddressInvalid": "Introduce una dirección IPv4 local, por ejemplo 192.168.1.20.",
+  "ShareLink": "Compartir enlace"
 }

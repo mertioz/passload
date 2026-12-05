@@ -2,6 +2,8 @@
 
 Passload permet de partager temporairement les fichiers que vous choisissez. L’appareil expéditeur sert les fichiers aux détenteurs du lien. Le destinataire voit le nom et la taille des fichiers ainsi que le titre et la description ajoutés par l’expéditeur. Traitez le lien comme un accès privé aux fichiers pendant la durée du partage.
 
+L’application Passload est maintenue par Mertioz. Elle fonctionne sans compte et n’intègre aucun service de publicité ou de mesure d’audience. Vous pouvez lire cette politique depuis **Paramètres → Politique de confidentialité** dans les applications mobiles.
+
 ## Connexion
 
 Cloudflare héberge la page de réception publique. Pour établir une connexion WebRTC, les appareils échangent des messages de mise en relation chiffrés via Piping Server et découvrent leurs adresses réseau via un serveur STUN. Les appareils et ces services peuvent observer les adresses IP nécessaires à la connexion. Les fichiers sont transmis de l’appareil expéditeur à l’appareil destinataire, en WebRTC ou en HTTPS direct.
@@ -17,6 +19,10 @@ Le code temporaire établit une clé d’association distincte, conservée local
 Sous Windows, Passload enregistre localement les paramètres de connexion et l’historique des transferts terminés. L’historique contient le nom du partage, le nom du fichier, l’heure, le mode de transfert et l’adresse IP du destinataire quand elle est observable. Il est limité aux 5 000 derniers transferts des 30 derniers jours. Vous pouvez retirer l’historique de l’appareil en supprimant les journaux de Passload après avoir fermé l’application.
 
 Sous Android, les 200 dernières entrées de téléchargement de chaque lien actif sont gardées en mémoire. Quand le fournisseur de documents ne communique pas la taille d’un fichier, une copie temporaire est créée dans le cache de l’application. Cette copie est supprimée à la fin du partage ou au prochain démarrage du service après une interruption.
+
+Sur mobile, Passload lit les documents, photos, vidéos ou textes que vous sélectionnez ou choisissez de lui transmettre depuis le menu de partage du système. La caméra s’active uniquement si vous ouvrez le lecteur de QR code pour associer un ordinateur. Les images du lecteur ne sont ni enregistrées ni envoyées. Les réglages et les clés d’association restent sur l’appareil. Vous pouvez oublier un ordinateur dans l’onglet **PC** ou effacer ces données dans les réglages du système.
+
+Sur iOS, les clés d’association restent dans le trousseau de l’appareil. Les fichiers d’un lien temporaire sont préparés dans l’espace privé de Passload et effacés à la fin du partage. La permission réseau local est utilisée si vous choisissez l’adresse locale d’un ordinateur associé.
 
 ## Mises à jour
 

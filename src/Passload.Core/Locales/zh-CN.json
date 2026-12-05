@@ -4,6 +4,7 @@
   "Receive": "接收",
   "Links": "链接",
   "Settings": "设置",
+  "PrivacyPolicy": "隐私政策",
   "ShareFiles": "共享文件",
   "DropFiles": "将文件拖到此处",
   "BrowseFiles": "浏览文件",
@@ -245,5 +246,13 @@
   "DeviceSelectionTooLarge": "最多可选择 64 个文件和 32,000 个字符。",
   "Theme": "主题",
   "DayTheme": "日间",
-  "NightTheme": "夜间"
+  "NightTheme": "夜间",
+  "ConnectionUnavailable": "连接不可用。",
+  "InvalidReply": "接收方返回了无效响应。",
+  "PickingFailed": "无法打开文件。",
+  "Close": "关闭",
+  "IosKeepOpen": "链接有效期间，请保持 Passload 打开。",
+  "IosLocalAddress": "电脑的本地 IP 地址（可选）",
+  "IosLocalAddressInvalid": "请输入本地 IPv4 地址，例如 192.168.1.20。",
+  "ShareLink": "分享链接"
 }

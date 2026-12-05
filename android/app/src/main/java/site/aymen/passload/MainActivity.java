@@ -853,7 +853,8 @@ public final class MainActivity extends Activity {
 
     private void settings() {
         new AlertDialog.Builder(themed).setTitle(copy.text("Settings"))
-            .setItems(new String[]{copy.text("Theme"), copy.text("Language"), copy.text("StartWithDevice"), copy.text("SoftwareLicenses")}, (dialog, choice) -> {
+            .setItems(new String[]{copy.text("Theme"), copy.text("Language"), copy.text("StartWithDevice"), copy.text("PrivacyPolicy"),
+                copy.text("SoftwareLicenses")}, (dialog, choice) -> {
                 if (choice == 0) themes();
                 else if (choice == 1) languages();
                 else if (choice == 2) new AlertDialog.Builder(themed).setTitle(copy.text("StartWithDevice"))
@@ -861,6 +862,10 @@ public final class MainActivity extends Activity {
                         DeviceBook.setBackground(this, on);
                         syncDeviceBackground();
                     }).setPositiveButton(android.R.string.ok, null).show();
+                else if (choice == 3) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mertioz/passload/blob/main/PRIVACY.md"))); }
+                    catch (android.content.ActivityNotFoundException ex) { notice(copy.text("Unavailable"), true); }
+                }
                 else try {
                     String text = CopyText.asset(this, "NOTICE") + "\n\n" + CopyText.asset(this, "LICENSE")
                         + "\n\n" + CopyText.asset(this, "nanohttpd-LICENSE.txt")

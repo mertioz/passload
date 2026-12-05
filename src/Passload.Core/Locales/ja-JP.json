@@ -4,6 +4,7 @@
   "Receive": "受信",
   "Links": "リンク",
   "Settings": "設定",
+  "PrivacyPolicy": "プライバシーポリシー",
   "ShareFiles": "ファイルを共有",
   "DropFiles": "ここにファイルをドロップ",
   "BrowseFiles": "ファイルを参照",
@@ -245,5 +246,13 @@
   "DeviceSelectionTooLarge": "ファイルは最大 64 個、テキストは最大 32,000 文字です。",
   "Theme": "テーマ",
   "DayTheme": "ライト",
-  "NightTheme": "ダーク"
+  "NightTheme": "ダーク",
+  "ConnectionUnavailable": "接続できません。",
+  "InvalidReply": "受信側から無効な応答が届きました。",
+  "PickingFailed": "ファイルを開けませんでした。",
+  "Close": "閉じる",
+  "IosKeepOpen": "リンクが有効な間は Passload を開いておいてください。",
+  "IosLocalAddress": "コンピューターのローカル IP アドレス（任意）",
+  "IosLocalAddressInvalid": "192.168.1.20 などのローカル IPv4 アドレスを入力してください。",
+  "ShareLink": "リンクを共有"
 }

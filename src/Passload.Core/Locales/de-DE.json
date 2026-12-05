@@ -4,6 +4,7 @@
   "Receive": "Empfangen",
   "Links": "Links",
   "Settings": "Einstellungen",
+  "PrivacyPolicy": "Datenschutzerklärung",
   "ShareFiles": "Dateien teilen",
   "DropFiles": "Dateien hier ablegen",
   "BrowseFiles": "Dateien durchsuchen",
@@ -245,5 +246,13 @@
   "DeviceSelectionTooLarge": "Wähle bis zu 64 Dateien und 32.000 Zeichen.",
   "Theme": "Design",
   "DayTheme": "Tag",
-  "NightTheme": "Nacht"
+  "NightTheme": "Nacht",
+  "ConnectionUnavailable": "Verbindung nicht verfügbar.",
+  "InvalidReply": "Der Empfänger hat eine ungültige Antwort gesendet.",
+  "PickingFailed": "Die Datei konnte nicht geöffnet werden.",
+  "Close": "Schließen",
+  "IosKeepOpen": "Lass Passload geöffnet, solange der Link aktiv ist.",
+  "IosLocalAddress": "Lokale IP-Adresse des Computers (optional)",
+  "IosLocalAddressInvalid": "Gib eine lokale IPv4-Adresse ein, zum Beispiel 192.168.1.20.",
+  "ShareLink": "Link teilen"
 }

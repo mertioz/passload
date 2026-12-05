@@ -5,7 +5,7 @@ import {chooseDestination, saveRemote} from "./save.js";
 
 const el = id => document.getElementById(id);
 const sharedPage = location.pathname === "/";
-const invite = sharedPage ? readPublicLink(location.hash) : readLegacyLink(location.hash);
+const invite = sharedPage ? readPublicLink(location.hash) ?? readLegacyLink(location.hash) : readLegacyLink(location.hash);
 const offline = text("Offline");
 let current, busy = false, archiveEstimate = 0;
 const show = text => {

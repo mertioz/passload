@@ -1,0 +1,53 @@
+name: Passload
+options:
+  deploymentTarget:
+    iOS: "16.0"
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+packages:
+  ZIPFoundation:
+    url: https://github.com/weichsel/ZIPFoundation.git
+    exactVersion: 0.9.20
+targets:
+  Passload:
+    type: application
+    platform: iOS
+    sources:
+      - path: Passload
+        excludes: [Info.plist]
+      - path: Generated/Languages
+        type: folder
+      - path: Generated/Engine
+        type: folder
+      - path: ../LICENSE
+        buildPhase: resources
+    dependencies:
+      - package: ZIPFoundation
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: site.aymen.passload
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        INFOPLIST_FILE: Passload/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+  PassloadUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [PassloadUITests]
+    dependencies:
+      - target: Passload
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: site.aymen.passload.tests
+schemes:
+  Passload:
+    build:
+      targets:
+        Passload: all
+        PassloadUITests: [test]
+    test:
+      targets: [PassloadUITests]

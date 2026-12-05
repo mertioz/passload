@@ -73,6 +73,12 @@ Dans **Envoyer**, sélectionnez vos fichiers, choisissez le réseau et la durée
 
 Le réseau privé permet de télécharger sur le même Wi-Fi. Le réseau public utilise WebRTC en priorité. Le secours HTTPS dépend de l’accessibilité de l’adresse du téléphone. Dans **Recevoir**, les liens directs sont vérifiés par empreinte et les liens publics WebRTC s’ouvrent dans le navigateur.
 
+## iPhone
+
+La version iOS crée des liens WebRTC temporaires et envoie du texte ou des fichiers à un ordinateur associé. Gardez Passload ouvert sur l’iPhone lorsqu’un lien est actif. Dans l’onglet **PC**, l’adresse IPv4 locale de l’ordinateur est facultative. Renseignez-la pour essayer la connexion directe sur le même réseau avant le relais chiffré.
+
+Le projet iOS se génère avec `bash ios/prepare.sh` sur un Mac avec XcodeGen. Le workflow `passload-ios-preview` de Codemagic compile l’application et vérifie ses écrans dans un simulateur. Le workflow `passload-ios-store` produit l’IPA avec les fichiers de signature de Passload.
+
 ## Envoyer directement sur le bureau de son ordinateur
 
 1. Sur Windows, choisissez **Appareils → Associer un appareil**. Sur Linux ou macOS, lancez `passload --pair` dans le terminal. Le code à 16 caractères est valable dix minutes.
