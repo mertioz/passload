@@ -23,9 +23,10 @@ public partial class App : Application
         if (_nightTheme == night) return;
         var resources = Resources.MergedDictionaries;
         _palette ??= resources[0];
+        var theme = night ? "Night" : "Day";
         var next = new ResourceDictionary
         {
-            Source = new Uri(night ? "/Passload;component/Themes/Night.xaml" : "/Passload;component/Themes/Day.xaml", UriKind.Relative)
+            Source = new Uri($"pack://application:,,,/Passload;component/Themes/{theme}.xaml", UriKind.Absolute)
         };
         resources[resources.IndexOf(_palette)] = next;
         _palette = next;

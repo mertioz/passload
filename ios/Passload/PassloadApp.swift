@@ -6,22 +6,38 @@ import VisionKit
 private let privacyURL = URL(string: "https://github.com/mertioz/passload/blob/main/PRIVACY.md")!
 
 private enum Copy {
-    static let languages = ["fr": "fr-FR", "en": "en-US", "es": "es-ES", "de": "de-DE", "ja": "ja-JP", "zh": "zh-CN"]
-    static func read(_ locale: String) -> [String: String] {
+    static let languages = ["en-US": "English", "fr-FR": "Français", "de-DE": "Deutsch",
+                            "es-ES": "Español", "ja-JP": "日本語", "zh-CN": "简体中文"]
+    static let catalogs = Dictionary(uniqueKeysWithValues: languages.keys.map { ($0, read($0)) })
+
+    static func match(_ identifier: String) -> String? {
+        guard let code = Locale(identifier: identifier).language.languageCode?.identifier else { return nil }
+        return languages.keys.first { $0.hasPrefix(code + "-") }
+    }
+
+    static func resolve(_ selection: String?) -> String {
+        selection.flatMap(match) ?? Locale.preferredLanguages.lazy.compactMap(match).first ?? "en-US"
+    }
+
+    private static func read(_ locale: String) -> [String: String] {
         guard let url = Bundle.main.url(forResource: locale, withExtension: "json", subdirectory: "Languages"),
               let data = try? Data(contentsOf: url) else { return [:] }
         return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
     }
-    static let english = read("en-US")
-    static let selected = read(languages[Locale.current.language.languageCode?.identifier ?? "en"] ?? "en-US")
 }
 
-func L(_ key: String) -> String { Copy.selected[key] ?? Copy.english[key] ?? key }
+func L(_ key: String, locale: Locale? = nil) -> String {
+    let tag = Copy.resolve(locale?.identifier ?? UserDefaults.standard.string(forKey: "language"))
+    return Copy.catalogs[tag]?[key] ?? Copy.catalogs["en-US"]?[key] ?? key
+}
 
 @main @MainActor struct PassloadApp: App {
+    @AppStorage("language") private var language = ""
     @AppStorage("night") private var night = false
     @State private var settings = false
     @StateObject private var shares = PublicShares()
+
+    private var locale: Locale { Locale(identifier: Copy.resolve(language)) }
 
     var body: some Scene {
         WindowGroup {
@@ -31,12 +47,12 @@ func L(_ key: String) -> String { Copy.selected[key] ?? Copy.english[key] ?? key
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                 TabView {
-                    page(L("Send")) { SendPage(shares: shares) }
-                        .tabItem { Label(L("Send"), systemImage: "arrow.up.doc") }
-                    page(L("MyComputer")) { ComputerPage() }
-                        .tabItem { Label(L("ComputerTab"), systemImage: "desktopcomputer") }
-                    page(L("Receive")) { ReceivePage() }
-                        .tabItem { Label(L("Receive"), systemImage: "arrow.down.doc") }
+                    page(L("Send", locale: locale)) { SendPage(shares: shares) }
+                        .tabItem { Label(L("Send", locale: locale), systemImage: "arrow.up.doc") }
+                    page(L("MyComputer", locale: locale)) { ComputerPage() }
+                        .tabItem { Label(L("ComputerTab", locale: locale), systemImage: "desktopcomputer") }
+                    page(L("Receive", locale: locale)) { ReceivePage() }
+                        .tabItem { Label(L("Receive", locale: locale), systemImage: "arrow.down.doc") }
                 }
             }
             .preferredColorScheme(night ? .dark : .light)
@@ -44,27 +60,43 @@ func L(_ key: String) -> String { Copy.selected[key] ?? Copy.english[key] ?? key
             .sheet(isPresented: $settings) {
                 NavigationStack {
                     Form {
-                        Picker(L("Theme"), selection: $night) {
-                            Text(L("DayTheme")).tag(false)
-                            Text(L("NightTheme")).tag(true)
+                        Picker(L("Language", locale: locale), selection: $language) {
+                            Text(L("SystemLanguage", locale: locale)).tag("")
+                            ForEach(Copy.languages.keys.sorted(), id: \.self) { tag in
+                                Text(Copy.languages[tag, default: tag]).tag(tag)
+                            }
                         }
-                        Link(L("PrivacyPolicy"), destination: privacyURL)
+                        .pickerStyle(.menu)
+                        .accessibilityIdentifier("language-picker")
+                        Picker(L("Theme", locale: locale), selection: $night) {
+                            Text(L("DayTheme", locale: locale)).tag(false)
+                            Text(L("NightTheme", locale: locale)).tag(true)
+                        }
+                        .pickerStyle(.menu)
+                        .accessibilityIdentifier("theme-picker")
+                        Link(L("PrivacyPolicy", locale: locale), destination: privacyURL)
                         if let url = Bundle.main.url(forResource: "LICENSE", withExtension: nil),
                            let license = try? String(contentsOf: url, encoding: .utf8) {
                             let archiveLicense = Bundle.main.url(forResource: "LICENSE-ZIPFoundation", withExtension: "txt")
                                 .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
-                            NavigationLink(L("SoftwareLicenses")) {
+                            NavigationLink(L("SoftwareLicenses", locale: locale)) {
                                 ScrollView { Text([license, archiveLicense].compactMap { $0 }.joined(separator: "\n\n"))
                                     .font(.footnote.monospaced()).padding() }
-                                    .navigationTitle(L("SoftwareLicenses"))
+                                    .navigationTitle(L("SoftwareLicenses", locale: locale))
                             }
                         }
                     }
-                    .navigationTitle(L("Settings"))
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Close")) { settings = false } } }
+                    .navigationTitle(L("Settings", locale: locale))
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(L("Close", locale: locale)) { settings = false }
+                                .accessibilityIdentifier("close-settings")
+                        }
+                    }
                 }
                 .preferredColorScheme(night ? .dark : .light)
             }
+            .environment(\.locale, locale)
         }
     }
 
@@ -75,7 +107,8 @@ func L(_ key: String) -> String { Copy.selected[key] ?? Copy.english[key] ?? key
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
                         Button { settings = true } label: { Image(systemName: "slider.horizontal.3") }
-                            .accessibilityLabel(L("Settings"))
+                            .accessibilityLabel(L("Settings", locale: locale))
+                            .accessibilityIdentifier("open-settings")
                     }
                 }
         }
@@ -83,6 +116,7 @@ func L(_ key: String) -> String { Copy.selected[key] ?? Copy.english[key] ?? key
 }
 
 private struct SendPage: View {
+    @Environment(\.locale) private var locale
     @ObservedObject var shares: PublicShares
     @State private var files: [URL] = []
     @State private var importing = false
@@ -93,18 +127,18 @@ private struct SendPage: View {
 
     var body: some View {
         Form {
-            Section(L("ShareFiles")) {
-                Button(L("AddFiles")) { importing = true }
+            Section(L("ShareFiles", locale: locale)) {
+                Button(L("AddFiles", locale: locale)) { importing = true }
                 ForEach(files, id: \.self) { Text($0.lastPathComponent).lineLimit(1) }
                     .onDelete { files.remove(atOffsets: $0) }
-                TextField(L("LinkName"), text: $name)
-                TextField(L("Description"), text: $description, axis: .vertical).lineLimit(1...4)
-                Picker(L("Expiration"), selection: $duration) {
-                    Text(L("FifteenMinutes")).tag(900)
-                    Text(L("OneHour")).tag(3600)
-                    Text(L("OneDay")).tag(86_400)
+                TextField(L("LinkName", locale: locale), text: $name)
+                TextField(L("Description", locale: locale), text: $description, axis: .vertical).lineLimit(1...4)
+                Picker(L("Expiration", locale: locale), selection: $duration) {
+                    Text(L("FifteenMinutes", locale: locale)).tag(900)
+                    Text(L("OneHour", locale: locale)).tag(3600)
+                    Text(L("OneDay", locale: locale)).tag(86_400)
                 }
-                Button(L(shares.preparing ? "CreatingLink" : "CreateLink")) {
+                Button(L(shares.preparing ? "CreatingLink" : "CreateLink", locale: locale)) {
                     Task {
                         do {
                             try await shares.create(files: files, name: name, description: description, duration: duration)
@@ -116,8 +150,8 @@ private struct SendPage: View {
                 if let failure = shares.loadError { Text(failure).font(.footnote).foregroundStyle(.secondary) }
             }
             if !shares.active.isEmpty {
-                Section(L("ActiveLinks")) {
-                    Text(L("IosKeepOpen")).font(.footnote).foregroundStyle(.secondary)
+                Section(L("ActiveLinks", locale: locale)) {
+                    Text(L("IosKeepOpen", locale: locale)).font(.footnote).foregroundStyle(.secondary)
                     ForEach(shares.active) { link in
                         VStack(alignment: .leading, spacing: 10) {
                             Text(link.name).font(.headline)
@@ -139,19 +173,20 @@ private struct SendPage: View {
             case .failure(let failure): error = failure.localizedDescription
             }
         }
-        .alert(L("Unavailable"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button(L("Close"), role: .cancel) { }
+        .alert(L("Unavailable", locale: locale), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button(L("Close", locale: locale), role: .cancel) { }
         } message: { Text(error ?? "") }
     }
 
     @ViewBuilder private func linkActions(_ link: PublicShareLink) -> some View {
-        ShareLink(item: link.url) { Label(L("ShareLink"), systemImage: "square.and.arrow.up") }
-        Button(L("CopyLink")) { UIPasteboard.general.url = link.url }
-        Button(L("StopSharing"), role: .destructive) { shares.stop(link.id) }
+        ShareLink(item: link.url) { Label(L("ShareLink", locale: locale), systemImage: "square.and.arrow.up") }
+        Button(L("CopyLink", locale: locale)) { UIPasteboard.general.url = link.url }
+        Button(L("StopSharing", locale: locale), role: .destructive) { shares.stop(link.id) }
     }
 }
 
 private struct ComputerPage: View {
+    @Environment(\.locale) private var locale
     @State private var computers = ComputerKeys.read()
     @State private var selection: String?
     @State private var code = ""
@@ -171,32 +206,32 @@ private struct ComputerPage: View {
     var body: some View {
         Form {
             if let computer = selected {
-                Section(L("SendToComputer")) {
-                    Picker(L("MyComputer"), selection: Binding(get: { computer.id }, set: { selection = $0 })) {
+                Section(L("SendToComputer", locale: locale)) {
+                    Picker(L("MyComputer", locale: locale), selection: Binding(get: { computer.id }, set: { selection = $0 })) {
                         ForEach(computers) { Text($0.name).tag($0.id) }
                     }
-                    TextField(L("DeviceMessageHint"), text: $text, axis: .vertical).lineLimit(2...5)
-                    Button(L("AddFiles")) { importing = true }
+                    TextField(L("DeviceMessageHint", locale: locale), text: $text, axis: .vertical).lineLimit(2...5)
+                    Button(L("AddFiles", locale: locale)) { importing = true }
                     ForEach(files, id: \.self) { Text($0.lastPathComponent).lineLimit(1) }
                         .onDelete { files.remove(atOffsets: $0) }
-                    Button(L(busy ? "DeviceSending" : "SendToComputer")) { send(computer) }
+                    Button(L(busy ? "DeviceSending" : "SendToComputer", locale: locale)) { send(computer) }
                         .disabled(busy || files.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    Button(L("RenameDevice")) { renameValue = computer.name; rename = true }
-                    Button(L("ForgetDevice"), role: .destructive) { forget = true }
+                    Button(L("RenameDevice", locale: locale)) { renameValue = computer.name; rename = true }
+                    Button(L("ForgetDevice", locale: locale), role: .destructive) { forget = true }
                 }
                 .disabled(busy)
             }
             if computers.count < 8 {
-                Section(L("PairDevice")) {
-                    Text(L("PhonePairHint")).foregroundStyle(.secondary)
-                    TextField(L("PairCode"), text: $code)
+                Section(L("PairDevice", locale: locale)) {
+                    Text(L("PhonePairHint", locale: locale)).foregroundStyle(.secondary)
+                    TextField(L("PairCode", locale: locale), text: $code)
                         .textInputAutocapitalization(.characters).autocorrectionDisabled()
-                    TextField(L("IosLocalAddress"), text: $localAddress)
+                    TextField(L("IosLocalAddress", locale: locale), text: $localAddress)
                         .keyboardType(.numbersAndPunctuation).autocorrectionDisabled()
                     if DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
-                        Button(L("ScanPairQr")) { scanning = true }
+                        Button(L("ScanPairQr", locale: locale)) { scanning = true }
                     }
-                    Button(L(busy ? "Pairing" : "PairDevice")) { pair() }
+                    Button(L(busy ? "Pairing" : "PairDevice", locale: locale)) { pair() }
                         .disabled(busy || code.isEmpty)
                 }
                 .disabled(busy)
@@ -212,17 +247,17 @@ private struct ComputerPage: View {
         .sheet(isPresented: $scanning) {
             NavigationStack {
                 QRReader { value in code = value; scanning = false }
-                    .navigationTitle(L("ScanPairQr"))
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Cancel")) { scanning = false } } }
+                    .navigationTitle(L("ScanPairQr", locale: locale))
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Cancel", locale: locale)) { scanning = false } } }
             }
         }
-        .alert(L("RenameDevice"), isPresented: $rename) {
-            TextField(L("DeviceName"), text: $renameValue)
-            Button(L("Save")) { applyName() }
-            Button(L("Cancel"), role: .cancel) { }
+        .alert(L("RenameDevice", locale: locale), isPresented: $rename) {
+            TextField(L("DeviceName", locale: locale), text: $renameValue)
+            Button(L("Save", locale: locale)) { applyName() }
+            Button(L("Cancel", locale: locale), role: .cancel) { }
         }
-        .confirmationDialog(L("ForgetDevice"), isPresented: $forget, titleVisibility: .visible) {
-            Button(L("ForgetDevice"), role: .destructive) {
+        .confirmationDialog(L("ForgetDevice", locale: locale), isPresented: $forget, titleVisibility: .visible) {
+            Button(L("ForgetDevice", locale: locale), role: .destructive) {
                 guard let id = selected?.id else { return }
                 save(computers.filter { $0.id != id })
             }
@@ -231,9 +266,9 @@ private struct ComputerPage: View {
 
     private func pair() {
         let address = localAddress.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !address.isEmpty && !DirectSocket.canConnect(address) { status = L("IosLocalAddressInvalid"); return }
+        if !address.isEmpty && !DirectSocket.canConnect(address) { status = L("IosLocalAddressInvalid", locale: locale); return }
         busy = true
-        status = L("Pairing")
+        status = L("Pairing", locale: locale)
         Task {
             defer { busy = false }
             do {
@@ -242,7 +277,7 @@ private struct ComputerPage: View {
                     selection = device.id
                     code = ""
                     localAddress = ""
-                    status = L("DevicePaired")
+                    status = L("DevicePaired", locale: locale)
                 }
             } catch { status = error.localizedDescription }
         }
@@ -250,14 +285,14 @@ private struct ComputerPage: View {
 
     private func send(_ computer: PairedComputer) {
         busy = true
-        status = L("DeviceSending")
+        status = L("DeviceSending", locale: locale)
         Task {
             defer { busy = false }
             do {
                 try await DeviceTransport().send(to: computer, text: text, files: files)
                 text = ""
                 files = []
-                status = L("DeviceSent")
+                status = L("DeviceSent", locale: locale)
             } catch { status = error.localizedDescription }
         }
     }
@@ -279,6 +314,7 @@ private struct ComputerPage: View {
 }
 
 private struct ReceivePage: View {
+    @Environment(\.locale) private var locale
     @Environment(\.openURL) private var openURL
     @State private var input = ""
 
@@ -291,10 +327,10 @@ private struct ReceivePage: View {
 
     var body: some View {
         Form {
-            Section(L("SenderLink")) {
-                TextField(L("SenderLink"), text: $input, axis: .vertical)
+            Section(L("SenderLink", locale: locale)) {
+                TextField(L("SenderLink", locale: locale), text: $input, axis: .vertical)
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                Button(L("OpenLink")) { if let link { openURL(link) } }.disabled(link == nil)
+                Button(L("OpenLink", locale: locale)) { if let link { openURL(link) } }.disabled(link == nil)
             }
         }
     }

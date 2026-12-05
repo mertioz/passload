@@ -2,7 +2,6 @@ package site.aymen.passload;
 
 import android.content.Context;
 import android.net.ConnectivityManager;
-import android.net.IpPrefix;
 import android.net.LinkAddress;
 import android.net.LinkProperties;
 import android.net.Network;
@@ -14,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class NetworkAddress {
-    record Route(InetAddress address, List<IpPrefix> localPrefixes) {
+    record Route(InetAddress address, List<LinkAddress> localPrefixes) {
         String origin(int port) {
             String host = address.getHostAddress().split("%", 2)[0];
             return "https://" + (address instanceof Inet6Address ? "[" + host + "]" : host) + ":" + port;
@@ -44,17 +43,31 @@ final class NetworkAddress {
         if (properties == null) return null;
         InetAddress selected = null;
         int best = 0;
-        List<IpPrefix> prefixes = new ArrayList<>();
+        List<LinkAddress> prefixes = new ArrayList<>();
         for (LinkAddress link : properties.getLinkAddresses()) {
             InetAddress address = link.getAddress();
             if (address.isLoopbackAddress() || address.isLinkLocalAddress() || address.isAnyLocalAddress() || address.isMulticastAddress())
                 continue;
-            if (link.getPrefixLength() > 0) prefixes.add(new IpPrefix(address, link.getPrefixLength()));
+            if (link.getPrefixLength() > 0) prefixes.add(link);
             int rank = address instanceof Inet6Address ? 1 : 2;
             if (publicNetwork && globallyRouted(address)) rank += 2;
             if (rank > best) { best = rank; selected = address; }
         }
         return selected == null ? null : new Route(selected, prefixes);
+    }
+
+    static boolean contains(LinkAddress prefix, InetAddress candidate) {
+        byte[] network = prefix.getAddress().getAddress();
+        byte[] address = candidate.getAddress();
+        if (network.length != address.length) return false;
+        int octets = prefix.getPrefixLength() / Byte.SIZE;
+        for (int i = 0; i < octets; i++) {
+            if (network[i] != address[i]) return false;
+        }
+        int remaining = prefix.getPrefixLength() % Byte.SIZE;
+        if (remaining == 0) return true;
+        int mask = (0xff << (Byte.SIZE - remaining)) & 0xff;
+        return ((network[octets] ^ address[octets]) & mask) == 0;
     }
 
     private static boolean globallyRouted(InetAddress address) {

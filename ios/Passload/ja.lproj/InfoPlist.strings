@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "パソコンの Passload に表示される QR コードを読み取って、この iPhone とペアリングします。";
+"NSLocalNetworkUsageDescription" = "選択したファイルを送るため、ローカルネットワーク上のペアリング済みのパソコンに接続します。";

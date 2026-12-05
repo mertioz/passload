@@ -3,7 +3,7 @@ package site.aymen.passload;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.database.Cursor;
-import android.net.IpPrefix;
+import android.net.LinkAddress;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
@@ -56,7 +56,7 @@ final class Share {
     final long expiresAt;
     final long expiresElapsed;
     final String directLink;
-    final List<IpPrefix> privateSubnets;
+    final List<LinkAddress> privateSubnets;
     final long totalBytes;
     volatile Invite invite;
     volatile Details details;
@@ -67,7 +67,7 @@ final class Share {
     private long downloads;
 
     Share(List<Source> sources, boolean publicNetwork, long lifetime, String httpsOrigin,
-          String fingerprint, List<IpPrefix> privateSubnets, Details details, Invite invite) {
+          String fingerprint, List<LinkAddress> privateSubnets, Details details, Invite invite) {
         this.files = Collections.unmodifiableList(new ArrayList<>(sources));
         this.publicNetwork = publicNetwork;
         this.expiresAt = System.currentTimeMillis() + lifetime;
@@ -103,7 +103,7 @@ final class Share {
         if (publicNetwork) return true;
         try {
             InetAddress address = InetAddress.getByName(remote);
-            for (IpPrefix subnet : privateSubnets) if (subnet.contains(address)) return true;
+            for (LinkAddress subnet : privateSubnets) if (NetworkAddress.contains(subnet, address)) return true;
         } catch (IOException ignored) {}
         return false;
     }
