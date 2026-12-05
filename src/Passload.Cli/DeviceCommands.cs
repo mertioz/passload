@@ -11,6 +11,7 @@ namespace Passload.Cli;
 internal static class DeviceCommands
 {
     private const string Label = "site.aymen.Passload.Devices";
+    private const string RenameCommand = "--rename-device ";
     private static readonly string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     private static readonly string Config = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } directory && Path.IsPathFullyQualified(directory)
         ? directory : Path.Combine(Home, ".config");
@@ -45,10 +46,11 @@ internal static class DeviceCommands
                         "--pair" => new Response(Invite: inbox.Invite()),
                         "--devices" => new Response(Devices: inbox.Devices),
                         { } value when value.StartsWith("--forget-device ", StringComparison.Ordinal) => Forget(inbox, value[16..]),
+                        { } value when value.StartsWith(RenameCommand, StringComparison.Ordinal) => Rename(inbox, value[RenameCommand.Length..]),
                         _ => new Response(Error: Locale.Text("Unavailable"))
                     };
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or JsonException)
                 { response = new Response(Error: ex.Message); }
                 await output.WriteLineAsync(JsonSerializer.Serialize(response).AsMemory(), deadline.Token);
                 await output.FlushAsync(deadline.Token);
@@ -59,7 +61,9 @@ internal static class DeviceCommands
 
     public static async Task RunAsync(string[] args, CancellationToken token)
     {
-        var command = string.Join(' ', args);
+        var command = args is ["--rename-device", var id, var name]
+            ? RenameCommand + JsonSerializer.Serialize(new[] { id, name })
+            : string.Join(' ', args);
         var response = await AskAsync(command, 500, token);
         if (response is null && args[0] == "--pair")
         {
@@ -85,6 +89,15 @@ internal static class DeviceCommands
     private static Response Forget(DeviceInbox inbox, string id)
     {
         inbox.Forget(id);
+        return new Response(Devices: inbox.Devices);
+    }
+
+    private static Response Rename(DeviceInbox inbox, string payload)
+    {
+        if (JsonSerializer.Deserialize<string[]>(payload) is not [var id, var name] ||
+            !inbox.Devices.Any(device => device.Id == id) || string.IsNullOrWhiteSpace(name))
+            return new Response(Error: Locale.Text("Unavailable"));
+        inbox.Rename(id, name);
         return new Response(Devices: inbox.Devices);
     }
 

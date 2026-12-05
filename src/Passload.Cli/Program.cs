@@ -13,7 +13,8 @@ if (args is [] or ["--help"] or ["-h"])
         passload [options] {Locale.Text("CliFileArg")} [{Locale.Text("CliFileArg")} ...]
         passload --receive {Locale.Text("CliLinkArg")} {Locale.Text("CliDestinationArg")}
         passload --check-update
-        passload --pair | --devices | --forget-device ID | --listen-devices
+        passload --pair | --devices | --listen-devices
+        passload --rename-device ID "..." | --forget-device ID
         passload --license
 
         --local              {Locale.Text("CliLocal")}
@@ -63,7 +64,7 @@ try
         await DeviceCommands.ListenAsync(stop.Token);
         return 0;
     }
-    if (args is ["--pair"] or ["--devices"] or ["--forget-device", _])
+    if (args is ["--pair"] or ["--devices"] or ["--forget-device", _] or ["--rename-device", _, _])
     {
         await DeviceCommands.RunAsync(args, stop.Token);
         return 0;

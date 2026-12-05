@@ -339,9 +339,16 @@ public final class MainActivity extends Activity {
             });
             add(transfer, push, 8);
             add(content, transfer, 16);
+            LinearLayout actions = row();
+            TextView rename = action(copy.text("RenameDevice"), false, () -> renameComputer(computers.get(computerIndex)));
+            rename.setEnabled(!busy);
+            LinearLayout.LayoutParams renameLayout = new LinearLayout.LayoutParams(0, -2, 1);
+            renameLayout.setMarginEnd(dp(8));
+            actions.addView(rename, renameLayout);
             TextView remove = action(copy.text("ForgetDevice"), false, () -> forget(computers.get(computerIndex)));
             remove.setEnabled(!busy);
-            add(content, remove, 5);
+            actions.addView(remove, new LinearLayout.LayoutParams(0, -2, 1));
+            add(content, actions, 5);
         }
 
         if (computers.size() < 8) {
@@ -437,6 +444,30 @@ public final class MainActivity extends Activity {
             if ("DeviceSent".equals(result)) { deviceFiles.clear(); deviceText = ""; }
             notice(copy.text(result), !"DeviceSent".equals(result));
         }
+    }
+
+    private void renameComputer(DeviceTransfer.Device computer) {
+        LinearLayout form = column();
+        form.setPadding(dp(20), dp(5), dp(20), 0);
+        EditText name = field(copy.text("DeviceName"), computer.name());
+        name.setSingleLine(true);
+        name.setSelectAllOnFocus(true);
+        name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(DeviceBook.NAME_LENGTH)});
+        add(form, name, 5);
+        AlertDialog dialog = new AlertDialog.Builder(themed).setTitle(copy.text("RenameDevice"))
+            .setView(form).setNegativeButton(copy.text("Cancel"), null)
+            .setPositiveButton(copy.text("Save"), (box, button) -> {
+                try { DeviceBook.rename(this, computer, name.getText().toString()); render(); }
+                catch (Exception ex) { notice(copy.text("Unavailable"), true); }
+            }).show();
+        var save = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        name.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence value, int start, int before, int count) {
+                save.setEnabled(!value.toString().trim().isEmpty());
+            }
+            @Override public void afterTextChanged(Editable value) {}
+        });
     }
 
     private void forget(DeviceTransfer.Device computer) {

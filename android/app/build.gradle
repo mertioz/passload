@@ -10,8 +10,8 @@ android {
         applicationId 'site.aymen.passload'
         minSdk 26
         targetSdk 36
-        versionCode 3
-        versionName '1.1.1'
+        versionCode 4
+        versionName '1.1.2'
     }
 
     def signingStore = providers.environmentVariable('PASSLOAD_ANDROID_STORE').orNull

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -22,6 +23,8 @@ internal static class DeviceCheck
         listener.Stop();
         try
         {
+            const string renamed = "Téléphone du salon.2";
+            var started = DateTime.Now;
             byte[] secret;
             string phone;
             await using (var inbox = new DeviceInbox(state, desktop, null, port))
@@ -38,11 +41,15 @@ internal static class DeviceCheck
                 var replay = await PairAsync(port, code, DeviceWire.Id(), token);
                 Require(replay.GetProperty("kind").GetString() == "expired", "different phone cannot reuse the invitation");
                 phone = inbox.Devices.Single().Id;
+                inbox.Rename(phone, "  " + renamed + "  ");
+                inbox.Rename(phone, "  ");
+                Require(inbox.Devices.Single() == new LinkedDevice(phone, renamed), "rename keeps the association and ignores a blank name");
                 Require(inbox.Invitation is null && !File.ReadAllText(Path.Combine(state, "devices.json")).Contains(invite.Code), "only the durable secret is stored");
             }
 
             await using var reloaded = new DeviceInbox(state, desktop, null, port);
-            Require(reloaded.Devices.Single().Id == phone && await FindAsync(port, secret, token), "device reloads after a restart");
+            Require(reloaded.Devices.Single() == new LinkedDevice(phone, renamed) && await FindAsync(port, secret, token),
+                "the renamed device and original key survive a restart");
             var eventReceived = new TaskCompletionSource<DeviceDelivery>(TaskCreationOptions.RunContinuationsAsynchronously);
             reloaded.Delivered += delivery => eventReceived.TrySetResult(delivery);
             var value = RandomNumberGenerator.GetBytes(DeviceWire.FrameSize);
@@ -61,10 +68,26 @@ internal static class DeviceCheck
             }
             var receiptDelivery = await eventReceived.Task.WaitAsync(token);
             var delivered = receiptDelivery.Paths.Single();
-            Require(receiptDelivery.Local && Path.GetDirectoryName(delivered) == desktop &&
+            var dates = new[] { started, DateTime.Now }.Select(time => time.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            Require(receiptDelivery.Local && receiptDelivery.DeviceName == renamed && Path.GetDirectoryName(delivered) == desktop &&
+                dates.Any(date => Path.GetFileName(delivered) == $"Passload - {renamed} - {date}") &&
                 File.ReadAllBytes(Path.Combine(delivered, "_CON.txt")).SequenceEqual(value) &&
                 File.Exists(Path.Combine(delivered, "_nul.lnk.download")) && File.Exists(Path.Combine(delivered, "_CON (2).txt")) &&
                 File.ReadAllText(Path.Combine(delivered, "Passload.txt")) == receiptDelivery.Text, "safe local multi-file and URL delivery");
+
+            using (var single = await JoinAsync(port, secret, "send", DeviceWire.Id(), token))
+            {
+                await DeviceWire.WriteAsync(single.Stream, single.DataKey, 0, DeviceWire.JsonBytes(new { files = new[] { "preuve.txt" } }), token);
+                await DeviceWire.WriteAsync(single.Stream, single.DataKey, 1, Encoding.UTF8.GetBytes("réception simple"), token);
+                await DeviceWire.WriteAsync(single.Stream, single.DataKey, 2, [], token);
+                var receipt = await DeviceWire.ReadAsync(single.Stream, single.ReceiptKey, 0, DeviceWire.ControlSize, token);
+                Require(DeviceWire.FromJson<JsonElement>(receipt).GetProperty("ok").GetBoolean(), "single file delivered");
+                await WaitForCloseAsync(single.Stream, token);
+            }
+            var singlePath = Directory.EnumerateFiles(desktop).Single();
+            Require(dates.Append(DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Any(date =>
+                Path.GetFileName(singlePath) == $"preuve - {date}.txt") && File.ReadAllText(singlePath) == "réception simple",
+                "single file has the reception date and keeps its extension");
 
             using (var interrupted = await JoinAsync(port, secret, "send", DeviceWire.Id(), token))
             {
@@ -75,7 +98,7 @@ internal static class DeviceCheck
                 Require(!DeviceWire.FromJson<JsonElement>(receipt).GetProperty("ok").GetBoolean(), "interrupted transfer is not acknowledged");
                 await WaitForCloseAsync(interrupted.Stream, token);
             }
-            Require(Directory.GetFileSystemEntries(desktop).SequenceEqual([delivered]), "interrupted data removed from desktop");
+            Require(Directory.GetFileSystemEntries(desktop).ToHashSet().SetEquals([delivered, singlePath]), "interrupted data removed from desktop");
             reloaded.Forget(phone);
             Require(reloaded.Devices.Count == 0 && !await FindAsync(port, secret, token, tries: 1), "forgetting revokes the durable key");
         }

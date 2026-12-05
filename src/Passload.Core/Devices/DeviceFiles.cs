@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace Passload.Core;
@@ -29,9 +30,10 @@ internal static class DeviceFiles
             var sequence = 1;
             foreach (var original in files)
             {
-                var filename = FileName(original);
+                var safeName = FileName(original);
+                var filename = safeName;
                 var number = 1;
-                while (!occupied.Add(filename)) filename = WithSuffix(FileName(original), ++number);
+                while (!occupied.Add(filename)) filename = WithSuffix(safeName, $" ({++number})");
                 var path = Path.Combine(stage, filename);
                 staged.Add(path);
                 await using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 64 * 1024, true))
@@ -50,7 +52,7 @@ internal static class DeviceFiles
             {
                 var message = "Passload.txt";
                 var number = 1;
-                while (!occupied.Add(message)) message = WithSuffix("Passload.txt", ++number);
+                while (!occupied.Add(message)) message = WithSuffix("Passload.txt", $" ({++number})");
                 var path = Path.Combine(stage, message);
                 staged.Add(path);
                 await File.WriteAllTextAsync(path, text, new UTF8Encoding(false), token);
@@ -63,13 +65,15 @@ internal static class DeviceFiles
             }
             token.ThrowIfCancellationRequested();
 
+            var date = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             if (staged.Count == 1)
             {
-                var path = Publish(staged[0], desktop, Path.GetFileName(staged[0]), false);
+                var filename = WithSuffix(Path.GetFileName(staged[0]), $" - {date}");
+                var path = Publish(staged[0], desktop, filename, false);
                 return new DeviceDelivery(name, text, [path], local);
             }
             if (OperatingSystem.IsWindows()) File.SetAttributes(stage, FileAttributes.Normal);
-            var folder = Publish(stage, desktop, $"Passload - {FileName(name)}", true);
+            var folder = Publish(stage, desktop, $"Passload - {FileName(name)} - {date}", true);
             return new DeviceDelivery(name, text, [folder], local);
         }
         finally
@@ -102,17 +106,17 @@ internal static class DeviceFiles
         return stem.TrimEnd(' ', '.') + extension;
     }
 
-    private static string WithSuffix(string name, int number)
+    private static string WithSuffix(string name, string suffix, bool directory = false)
     {
-        var extension = Path.GetExtension(name);
-        return $"{name[..(name.Length - extension.Length)]} ({number}){extension}";
+        var extension = directory ? "" : Path.GetExtension(name);
+        return name[..(name.Length - extension.Length)] + suffix + extension;
     }
 
     private static string Publish(string source, string destination, string name, bool directory)
     {
         for (var index = 1; index <= 1000; index++)
         {
-            var candidate = Path.Combine(destination, index == 1 ? name : WithSuffix(name, index));
+            var candidate = Path.Combine(destination, index == 1 ? name : WithSuffix(name, $" ({index})", directory));
             try
             {
                 if (directory) Directory.Move(source, candidate);

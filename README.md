@@ -12,7 +12,7 @@ Cet installateur ajoute Passload au menu Démarrer et à **Applications install�
 
 ### Android
 
-**[Télécharger Passload pour Android](https://github.com/mertioz/passload/releases/download/android-v1.1.1/Passload-Android.apk)**
+**[Télécharger Passload pour Android](https://github.com/mertioz/passload/releases/download/android-v1.1.2/Passload-Android.apk)**
 
 L’APK signé s’installe sur Android 8 ou une version ultérieure.
 
@@ -77,9 +77,9 @@ Le réseau privé permet de télécharger sur le même Wi-Fi. Le réseau public 
 
 1. Sur Windows, choisissez **Appareils → Associer un appareil**. Sur Linux ou macOS, lancez `passload --pair` dans le terminal. Le code à 16 caractères est valable dix minutes.
 2. Sur Android, ouvrez **PC** et scannez le QR code ou saisissez ce code. Vous pourrez ensuite envoyer du texte, un lien ou des fichiers à cet ordinateur. Vous pouvez aussi choisir **Passload** depuis le menu **Partager** d’une autre application Android.
-3. Le contenu arrive sur le bureau de l’ordinateur. Lorsque vous envoyez plusieurs éléments à la fois, Passload les rassemble dans un dossier. Sous Windows, la notification permet aussi de copier le texte ou d’ouvrir un lien HTTPS ou HTTP.
+3. Le contenu arrive sur le bureau de l’ordinateur. Passload ajoute la date locale au nom du fichier reçu ou au nom du dossier s’il y a plusieurs éléments. Sous Windows, **Ouvrir** lance le fichier ou le dossier directement depuis la notification. La croix en haut à droite ferme la notification.
 
-L’association est enregistrée sur les deux appareils. Sur Windows, **Appareils** permet d’activer ou de désactiver le lancement à la connexion. Sous Linux et macOS, `--pair` installe l’écoute au démarrage de la session utilisateur, avec XDG Autostart ou un LaunchAgent. `passload --devices` liste les appareils et `passload --forget-device ID` révoque une association. Sous Android, **Paramètres → Lancer Passload au démarrage** gère le service en arrière-plan après le déverrouillage.
+L’association est enregistrée sur les deux appareils. Le bouton **Renommer** change le nom affiché du téléphone dans **Appareils** sous Windows, ou de l’ordinateur dans l’onglet **PC** sous Android. Sur Windows, **Appareils** permet aussi de gérer le lancement à la connexion. Sous Linux et macOS, `--pair` installe l’écoute au démarrage de la session utilisateur, avec XDG Autostart ou un LaunchAgent. `passload --devices` liste les appareils, `passload --rename-device ID "Nom"` change leur nom local et `passload --forget-device ID` révoque une association. Sous Android, **Paramètres → Lancer Passload au démarrage** gère le service en arrière-plan après le déverrouillage.
 
 Les deux appareils doivent être en ligne au moment de l’envoi. Sur le même réseau, la connexion directe utilise le port **47832** en UDP pour la découverte et en TCP pour le transfert. Le pare-feu de l’ordinateur doit l’autoriser sur le réseau local. Sur des réseaux séparés, le relais public Piping Server transmet les données chiffrées en continu, sans stocker les fichiers. Cette fonction ne nécessite aucune redirection de ports sur la box. L’écoute au repos ne bloque pas la veille.
 

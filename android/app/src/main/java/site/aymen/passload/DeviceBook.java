@@ -15,6 +15,7 @@ final class DeviceBook {
     private static final String DEVICES = "computers";
     private static final String BACKGROUND = "computerBackground";
     private static final int LIMIT = 8;
+    static final int NAME_LENGTH = 80;
 
     static synchronized List<DeviceTransfer.Device> read(Context context) {
         ArrayList<DeviceTransfer.Device> devices = new ArrayList<>();
@@ -43,6 +44,21 @@ final class DeviceBook {
         List<DeviceTransfer.Device> devices = read(context);
         devices.removeIf(item -> item.secret().equals(device.secret()));
         save(context, devices);
+    }
+
+    static synchronized void rename(Context context, DeviceTransfer.Device device, String name) throws IOException, JSONException {
+        List<DeviceTransfer.Device> devices = read(context);
+        String clean = name.replaceAll("[\\p{Cc}\\p{Cf}]", "").trim();
+        if (clean.isEmpty()) return;
+        for (int index = 0; index < devices.size(); index++) {
+            DeviceTransfer.Device current = devices.get(index);
+            if (!current.secret().equals(device.secret())) continue;
+            if (!current.name().equals(clean)) {
+                devices.set(index, new DeviceTransfer.Device(clean, current.secret()));
+                save(context, devices);
+            }
+            return;
+        }
     }
 
     static boolean background(Context context) { return prefs(context).getBoolean(BACKGROUND, true); }

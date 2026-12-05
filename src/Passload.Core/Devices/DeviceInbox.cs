@@ -15,6 +15,7 @@ public sealed class DeviceInbox : IAsyncDisposable
 {
     public const int Port = DeviceWire.Port;
     public const int DeviceLimit = 8;
+    public const int DeviceNameLimit = 80;
     private readonly object _gate = new();
     private readonly CancellationTokenSource _stop = new();
     private readonly Dictionary<string, Slot> _devices = new();
@@ -41,7 +42,7 @@ public sealed class DeviceInbox : IAsyncDisposable
         public readonly string Tag = DeviceWire.Hex(DeviceWire.Key(root, "lan"));
         public readonly CancellationTokenSource Stop = stop;
         public readonly SemaphoreSlim Busy = new(1);
-        public Registration? Device { get; init; }
+        public volatile Registration? Device;
         public DeviceInvitation? Invitation { get; init; }
         public string? PairRequest { get; set; }
         public Reply? PairReply { get; set; }
@@ -113,6 +114,20 @@ public sealed class DeviceInbox : IAsyncDisposable
         }
         Changed?.Invoke();
         return invitation;
+    }
+
+    public void Rename(string id, string name)
+    {
+        lock (_gate)
+        {
+            if (!_devices.TryGetValue(id, out var slot)) return;
+            var current = slot.Device!;
+            var renamed = current with { Name = DeviceWire.Name(name, current.Name, DeviceNameLimit) };
+            if (renamed == current) return;
+            SaveRegistry(_devices.Values.Select(device => device == slot ? renamed : device.Device!));
+            slot.Device = renamed;
+        }
+        Changed?.Invoke();
     }
 
     public void Forget(string id)
