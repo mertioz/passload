@@ -240,5 +240,8 @@
   "Copy": "Kopieren",
   "CliDeviceInboxOffline": "Der Empfang ist inaktiv. Führe passload --pair aus.",
   "CliNoDevices": "Keine gekoppelten Geräte.",
-  "DeviceSelectionTooLarge": "Wähle bis zu 64 Dateien und 32.000 Zeichen."
+  "DeviceSelectionTooLarge": "Wähle bis zu 64 Dateien und 32.000 Zeichen.",
+  "Theme": "Design",
+  "DayTheme": "Tag",
+  "NightTheme": "Nacht"
 }

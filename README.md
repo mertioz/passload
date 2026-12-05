@@ -12,7 +12,7 @@ Cet installateur ajoute Passload au menu Démarrer et à **Applications install�
 
 ### Android
 
-**[Télécharger Passload pour Android](https://github.com/mertioz/passload/releases/download/android-v1.1.0/Passload-Android.apk)**
+**[Télécharger Passload pour Android](https://github.com/mertioz/passload/releases/download/android-v1.1.1/Passload-Android.apk)**
 
 L’APK signé s’installe sur Android 8 ou une version ultérieure.
 
@@ -36,6 +36,8 @@ L’APK signé s’installe sur Android 8 ou une version ultérieure.
 ![Fenêtre principale de Passload](docs/passload.png)
 
 Passload est disponible en français, anglais, allemand, espagnol, japonais et chinois simplifié. Sous Windows, choisissez une langue dans **Paramètres → Langue**. Les pages de réception suivent la langue du navigateur.
+
+Sous Windows et Android, **Paramètres → Thème** permet de choisir **Jour** ou **Nuit**. Le thème Jour est activé au premier lancement et Passload mémorise votre choix.
 
 ## Envoyer sous Windows
 

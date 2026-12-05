@@ -9,4 +9,14 @@
         <item name="android:navigationBarColor">#FAFAF9</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
+    <style name="PassloadNightTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#181918</item>
+        <item name="android:colorAccent">#EFEEEC</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:statusBarColor">#181918</item>
+        <item name="android:navigationBarColor">#181918</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
 </resources>

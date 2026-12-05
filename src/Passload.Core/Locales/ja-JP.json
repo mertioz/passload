@@ -240,5 +240,8 @@
   "Copy": "コピー",
   "CliDeviceInboxOffline": "受信機能が停止しています。passload --pair を実行してください。",
   "CliNoDevices": "連携済みのデバイスはありません。",
-  "DeviceSelectionTooLarge": "ファイルは最大 64 個、テキストは最大 32,000 文字です。"
+  "DeviceSelectionTooLarge": "ファイルは最大 64 個、テキストは最大 32,000 文字です。",
+  "Theme": "テーマ",
+  "DayTheme": "ライト",
+  "NightTheme": "ダーク"
 }

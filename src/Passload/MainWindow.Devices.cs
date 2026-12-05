@@ -127,7 +127,7 @@ public partial class MainWindow
         _devicePopup?.Close();
         var box = Card(DeliveryContent(delivery));
         box.Margin = new Thickness(0);
-        box.Background = Brushes.White;
+        box.SetResourceReference(Border.BackgroundProperty, "Panel");
         var work = SystemParameters.WorkArea;
         var popup = new Window
         {

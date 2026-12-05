@@ -240,5 +240,8 @@
   "Copy": "复制",
   "CliDeviceInboxOffline": "电脑接收功能未运行。请运行 passload --pair。",
   "CliNoDevices": "没有已配对的设备。",
-  "DeviceSelectionTooLarge": "最多可选择 64 个文件和 32,000 个字符。"
+  "DeviceSelectionTooLarge": "最多可选择 64 个文件和 32,000 个字符。",
+  "Theme": "主题",
+  "DayTheme": "日间",
+  "NightTheme": "夜间"
 }

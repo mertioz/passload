@@ -240,5 +240,8 @@
   "Copy": "Copier",
   "CliDeviceInboxOffline": "La réception sur cet ordinateur n’est pas active. Lance passload --pair.",
   "CliNoDevices": "Aucun appareil associé.",
-  "DeviceSelectionTooLarge": "Sélectionne au plus 64 fichiers et 32 000 caractères."
+  "DeviceSelectionTooLarge": "Sélectionne au plus 64 fichiers et 32 000 caractères.",
+  "Theme": "Thème",
+  "DayTheme": "Jour",
+  "NightTheme": "Nuit"
 }

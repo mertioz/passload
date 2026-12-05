@@ -15,6 +15,25 @@ public partial class App : Application
     private EventWaitHandle? _showWindow;
     private RegisteredWaitHandle? _activation;
     private bool _owner;
+    private ResourceDictionary? _palette;
+    private bool? _nightTheme;
+
+    internal void ApplyTheme(bool night)
+    {
+        if (_nightTheme == night) return;
+        var resources = Resources.MergedDictionaries;
+        _palette ??= resources[0];
+        var next = new ResourceDictionary
+        {
+            Source = new Uri(night ? "/Passload;component/Themes/Night.xaml" : "/Passload;component/Themes/Day.xaml", UriKind.Relative)
+        };
+        resources[resources.IndexOf(_palette)] = next;
+        _palette = next;
+        _nightTheme = night;
+#pragma warning disable WPF0001 // Use the built-in Fluent palette for standard controls and window frames.
+        ThemeMode = night ? ThemeMode.Dark : ThemeMode.Light;
+#pragma warning restore WPF0001
+    }
 
     protected override void OnStartup(StartupEventArgs e)
     {

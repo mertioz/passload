@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Media;
 using Passload.Core;
 
 namespace Passload;
@@ -75,7 +74,7 @@ public partial class MainWindow
             Title = dialogTitle, Owner = this, Content = fields,
             Width = 446, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
-            Background = Brushes.White, Foreground = (Brush)FindResource("Ink"), FontFamily = FontFamily
+            FontFamily = FontFamily
         };
         ShareDetails? result = null;
         apply.Click += (_, _) =>

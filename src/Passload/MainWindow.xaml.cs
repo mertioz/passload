@@ -5,7 +5,6 @@ using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Passload.Core;
@@ -25,8 +24,6 @@ public partial class MainWindow : Window
     private Settings _settings = Settings.Load();
     private string? _lastLinks;
     private bool _creating, _closing, _readyToClose, _maintaining, _dialogOpen;
-    private static readonly System.Windows.Media.Brush Good = new SolidColorBrush(Color.FromRgb(241, 243, 240));
-    private static readonly System.Windows.Media.Brush Alert = new SolidColorBrush(Color.FromRgb(253, 241, 229));
 
     private static readonly string AppData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Passload");
     public MainWindow() : this(new DownloadHistory(Path.Combine(AppData, "download-history-tls.jsonl"),
@@ -36,10 +33,12 @@ public partial class MainWindow : Window
     {
         _history = history;
         _sharing = new ShareService(history);
+        ((App)Application.Current).ApplyTheme(_settings.NightTheme);
         ApplyLanguage(_settings.Language);
         InitializeComponent();
         Language = System.Windows.Markup.XmlLanguage.GetLanguage(Locale.Current.Name);
         SelectLanguage();
+        ThemePicker.SelectedIndex = _settings.NightTheme ? 1 : 0;
         if (WindowsPackage.HasIdentity) FirewallButton.Visibility = Visibility.Collapsed;
         _internet = new InternetSharing(Surface, _sharing);
         _tray = new ShareTray(Reopen, ExitFromTray);
@@ -143,9 +142,10 @@ public partial class MainWindow : Window
         DockPanel.SetDock(button, Dock.Right);
         row.Children.Add(button);
         var extension = Path.GetExtension(name).TrimStart('.').ToUpperInvariant();
-        var badge = new Border { Background = Good, Width = 45, Height = 29, CornerRadius = new CornerRadius(5), Margin = new Thickness(0, 0, 10, 0),
+        var badge = new Border { Width = 45, Height = 29, CornerRadius = new CornerRadius(5), Margin = new Thickness(0, 0, 10, 0),
             Child = new TextBlock { Text = extension.Length == 0 ? Locale.Text("FileBadge") : extension[..Math.Min(extension.Length, 5)], FontSize = 12,
                 HorizontalAlignment = HorizontalAlignment.Center, FontWeight = FontWeights.SemiBold } };
+        badge.SetResourceReference(Border.BackgroundProperty, "Notice");
         DockPanel.SetDock(badge, Dock.Left);
         row.Children.Add(badge);
         var size = new TextBlock { Text = Display.Size(length), Style = (Style)FindResource("Hint"), Margin = new Thickness(10, 0, 14, 0) };
@@ -328,8 +328,25 @@ public partial class MainWindow : Window
     private void Notice(string text, bool problem = false)
     {
         NoticeText.Text = text;
-        NoticeBox.Background = problem ? Alert : Good;
+        NoticeBox.SetResourceReference(Border.BackgroundProperty, problem ? "Warning" : "Notice");
         NoticeBox.Visibility = Visibility.Visible;
+    }
+
+    private void ThemeChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is not ComboBox { SelectedIndex: 0 or 1 } picker) return;
+        var night = picker.SelectedIndex == 1;
+        if (_settings.NightTheme == night) return;
+        var next = _settings with { NightTheme = night };
+        try { next.Write(); }
+        catch (Exception ex)
+        {
+            picker.SelectedIndex = _settings.NightTheme ? 1 : 0;
+            Notice(Friendly(ex), true);
+            return;
+        }
+        _settings = next;
+        ((App)Application.Current).ApplyTheme(night);
     }
 
     private void DismissNotice(object sender, RoutedEventArgs e) => NoticeBox.Visibility = Visibility.Collapsed;

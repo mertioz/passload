@@ -240,5 +240,8 @@
   "Copy": "Copy",
   "CliDeviceInboxOffline": "The computer inbox is offline. Run passload --pair.",
   "CliNoDevices": "No paired devices.",
-  "DeviceSelectionTooLarge": "Select up to 64 files and 32,000 characters."
+  "DeviceSelectionTooLarge": "Select up to 64 files and 32,000 characters.",
+  "Theme": "Theme",
+  "DayTheme": "Day",
+  "NightTheme": "Night"
 }

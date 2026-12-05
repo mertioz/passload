@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
-using System.Windows.Media;
 using System.Windows.Threading;
 using Passload.Core;
 
@@ -52,10 +51,12 @@ public partial class MainWindow
         {
             AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false, CanUserDeleteRows = false,
             CanUserResizeRows = false, HeadersVisibility = DataGridHeadersVisibility.Column,
-            GridLinesVisibility = DataGridGridLinesVisibility.Horizontal, Background = Brushes.White,
-            BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(1),
+            GridLinesVisibility = DataGridGridLinesVisibility.Horizontal, BorderThickness = new Thickness(1),
             FontSize = 14, RowHeight = 32, ColumnHeaderHeight = 31
         };
+        grid.SetResourceReference(Control.BackgroundProperty, "Canvas");
+        grid.SetResourceReference(Control.BorderBrushProperty, "Line");
+        grid.SetResourceReference(DataGrid.HorizontalGridLinesBrushProperty, "Line");
         AutomationProperties.SetAutomationId(grid, "DownloadEntries");
         if (share is null) grid.Columns.Add(Column(Locale.Text("Share"), nameof(DownloadRow.Share), 1));
         grid.Columns.Add(Column(Locale.Text("File"), nameof(DownloadRow.File), 1.2));
@@ -76,7 +77,7 @@ public partial class MainWindow
             Title = Locale.Text("Downloads"), Owner = this, Content = panel,
             Width = share is null ? 842 : 686, Height = 485, MinWidth = 540, MinHeight = 315,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
-            Background = Brushes.White, Foreground = (Brush)FindResource("Ink"), FontFamily = FontFamily
+            FontFamily = FontFamily
         };
 
         long last = -1;

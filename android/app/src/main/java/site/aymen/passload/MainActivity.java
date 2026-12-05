@@ -11,7 +11,6 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
@@ -26,8 +25,10 @@ import android.text.InputType;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -45,13 +46,18 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
-    private static final int PAPER = Color.rgb(250, 250, 249);
-    private static final int INK = Color.rgb(32, 33, 32);
-    private static final int MUTED = Color.rgb(94, 97, 94);
-    private static final int LINE = Color.rgb(223, 225, 222);
+    private static final String NIGHT_THEME = "nightTheme";
     private static final int PICK_FILES = 1, SAVE_FILE = 2, NOTIFY = 3, PICK_DEVICE_FILES = 4, NOTIFY_DEVICE = 5;
     private static final long[] DURATIONS = {900_000, 3_600_000, 86_400_000, 604_800_000};
     private enum Page { SEND, RECEIVE, LINKS, DEVICES }
+
+    private record Palette(int style, int paper, int surface, int ink, int muted, int line,
+                           int selected, int notice, int warning, int ripple, int primaryRipple) {
+        static final Palette DAY = new Palette(R.style.PassloadTheme, 0xFFFAFAF9, 0xFFFFFFFF, 0xFF202120,
+            0xFF5E615E, 0xFFDFE1DE, 0xFFE9EAE7, 0xFFE9EDE7, 0xFFFFEEE1, 0x16000000, 0x35FFFFFF);
+        static final Palette NIGHT = new Palette(R.style.PassloadNightTheme, 0xFF181918, 0xFF212321, 0xFFEFEEEC,
+            0xFFB5B8B2, 0xFF3B3D39, 0xFF30332F, 0xFF252D26, 0xFF3A2A21, 0x23FFFFFF, 0x26000000);
+    }
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final LinkedHashMap<Uri, Share.Source> draft = new LinkedHashMap<>();
@@ -59,7 +65,11 @@ public final class MainActivity extends Activity {
     private CopyText copy;
     private LinearLayout root, navigation, content;
     private ScrollView scroll;
+    private View rule;
     private TextView message;
+    private Palette palette;
+    private Context themed;
+    private boolean messageWarning;
     private ShareService service;
     private boolean bound, sending, working;
     private boolean publicNetwork = true;
@@ -105,7 +115,10 @@ public final class MainActivity extends Activity {
     };
 
     @Override public void onCreate(Bundle saved) {
+        palette = CopyText.settings(this).getBoolean(NIGHT_THEME, false) ? Palette.NIGHT : Palette.DAY;
+        setTheme(palette.style);
         super.onCreate(saved);
+        themed = new ContextThemeWrapper(this, palette.style);
         copy = new CopyText(this);
         if (saved != null) {
             page = Page.valueOf(saved.getString("page", Page.SEND.name()));
@@ -125,7 +138,7 @@ public final class MainActivity extends Activity {
         }
 
         root = column();
-        root.setBackgroundColor(PAPER);
+        if (Build.VERSION.SDK_INT >= 29) root.setForceDarkAllowed(false);
         root.setOnApplyWindowInsetsListener((view, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 var safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() |
@@ -141,8 +154,7 @@ public final class MainActivity extends Activity {
         navigation.setGravity(Gravity.CENTER_VERTICAL);
         navigation.setPadding(dp(12), dp(6), dp(12), dp(6));
         root.addView(navigation, new LinearLayout.LayoutParams(-1, dp(62)));
-        View rule = new View(this);
-        rule.setBackgroundColor(LINE);
+        rule = new View(this);
         root.addView(rule, new LinearLayout.LayoutParams(-1, dp(1)));
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -150,12 +162,13 @@ public final class MainActivity extends Activity {
         content.setPadding(dp(22), dp(22), dp(22), dp(26));
         scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        message = label("", 14, INK);
+        message = label("", 14, palette.ink);
         message.setPadding(dp(18), dp(11), dp(18), dp(11));
         message.setOnClickListener(v -> message.setVisibility(View.GONE));
         message.setVisibility(View.GONE);
         root.addView(message);
         setContentView(root);
+        applyWindowColors();
         if (saved == null) sharedToComputer(getIntent());
         render();
         if (saved != null) {
@@ -220,10 +233,11 @@ public final class MainActivity extends Activity {
         navigation.addView(space, new LinearLayout.LayoutParams(0, 1, 1));
         android.widget.ImageView settings = new android.widget.ImageView(this);
         settings.setImageResource(R.drawable.ic_settings);
+        settings.setColorFilter(palette.ink);
         settings.setContentDescription(copy.text("Settings"));
         settings.setPadding(dp(11), dp(11), dp(11), dp(11));
-        settings.setBackground(new RippleDrawable(ColorStateList.valueOf(0x16000000), null,
-            shape(Color.WHITE, 0, 12)));
+        settings.setBackground(new RippleDrawable(ColorStateList.valueOf(palette.ripple), null,
+            shape(palette.surface, 0, 12)));
         settings.setFocusable(true);
         settings.setOnClickListener(v -> settings());
         navigation.addView(settings, new LinearLayout.LayoutParams(dp(46), dp(46)));
@@ -245,9 +259,9 @@ public final class MainActivity extends Activity {
             render();
             scroll.scrollTo(0, 0);
         });
-        tab.setTextColor(page == target ? INK : MUTED);
+        tab.setTextColor(page == target ? palette.ink : palette.muted);
         if (target == Page.DEVICES) tab.setContentDescription(copy.text("MyComputer"));
-        tab.setBackground(shape(page == target ? 0xFFE9EAE7 : PAPER, 0, 10));
+        tab.setBackground(shape(page == target ? palette.selected : palette.paper, 0, 10));
         tab.setPadding(dp(11), 0, dp(11), 0);
         navigation.addView(tab, new LinearLayout.LayoutParams(-2, dp(42)));
     }
@@ -332,7 +346,7 @@ public final class MainActivity extends Activity {
 
         if (computers.size() < 8) {
             LinearLayout pair = card();
-            add(pair, label(copy.text("PhonePairHint"), 14, MUTED), 0);
+            add(pair, label(copy.text("PhonePairHint"), 14, palette.muted), 0);
             EditText code = field(copy.text("PairCode"), deviceCode);
             code.setSingleLine(true);
             code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -426,7 +440,7 @@ public final class MainActivity extends Activity {
     }
 
     private void forget(DeviceTransfer.Device computer) {
-        new AlertDialog.Builder(this).setTitle(copy.text("ForgetDevice")).setMessage(computer.name())
+        new AlertDialog.Builder(themed).setTitle(copy.text("ForgetDevice")).setMessage(computer.name())
             .setNegativeButton(copy.text("Cancel"), null).setPositiveButton(copy.text("ForgetDevice"), (dialog, button) -> {
                 try {
                     DeviceBook.forget(this, computer);
@@ -452,18 +466,18 @@ public final class MainActivity extends Activity {
             selection.setPadding(dp(16), dp(26), dp(16), dp(22));
             var symbol = new android.widget.ImageView(this);
             symbol.setImageResource(R.drawable.ic_transfer);
-            symbol.setColorFilter(INK);
+            symbol.setColorFilter(palette.ink);
             selection.addView(symbol, new LinearLayout.LayoutParams(dp(27), dp(27)));
-            var description = label(copy.text("PickAtLeastOne"), 16, MUTED);
+            var description = label(copy.text("PickAtLeastOne"), 16, palette.muted);
             description.setGravity(Gravity.CENTER);
             add(selection, description, 10);
             add(selection, action(copy.text("BrowseFiles"), false, this::browse), 9);
         } else {
-            add(selection, label(copy.count(draft.size()), 16, INK), 0);
+            add(selection, label(copy.count(draft.size()), 16, palette.ink), 0);
             for (var entry : draft.entrySet()) {
                 Share.Source file = entry.getValue();
                 LinearLayout row = row();
-                TextView name = label(file.name() + (file.size() >= 0 ? "\n" + copy.size(file.size()) : ""), 15, INK);
+                TextView name = label(file.name() + (file.size() >= 0 ? "\n" + copy.size(file.size()) : ""), 15, palette.ink);
                 row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
                 TextView remove = action("×", false, () -> { draft.remove(entry.getKey()); render(); });
                 remove.setContentDescription(copy.text("Remove") + " " + file.name());
@@ -477,10 +491,10 @@ public final class MainActivity extends Activity {
 
         LinearLayout options = row();
         LinearLayout modes = column(), times = column();
-        add(modes, label(copy.text("LinkType"), 13, MUTED), 0);
+        add(modes, label(copy.text("LinkType"), 13, palette.muted), 0);
         add(modes, choice(new String[]{copy.text("PublicNetwork"), copy.text("PrivateNetwork")}, publicNetwork ? 0 : 1,
             value -> publicNetwork = value == 0), 5);
-        add(times, label(copy.text("Expiration"), 13, MUTED), 0);
+        add(times, label(copy.text("Expiration"), 13, palette.muted), 0);
         add(times, choice(new String[]{copy.text("FifteenMinutes"), copy.text("OneHour"), copy.text("OneDay"), copy.text("SevenDays")},
             duration, value -> duration = value), 5);
         options.addView(modes, new LinearLayout.LayoutParams(0, -2, 1));
@@ -494,7 +508,7 @@ public final class MainActivity extends Activity {
         create.setEnabled(!sending && !draft.isEmpty());
         create.setAlpha(create.isEnabled() ? 1f : .45f);
         add(content, create, 11);
-        TextView hint = label(copy.text("KeepPhoneOn"), 13, MUTED);
+        TextView hint = label(copy.text("KeepPhoneOn"), 13, palette.muted);
         hint.setGravity(Gravity.CENTER);
         add(content, hint, 11);
     }
@@ -572,25 +586,25 @@ public final class MainActivity extends Activity {
         List<Share> active = service == null ? java.util.Collections.emptyList() : service.activeShares();
         if (active.isEmpty()) {
             LinearLayout empty = card();
-            add(empty, label(copy.text(sending ? "CreatingLink" : "NoActiveLinks"), 16, MUTED), 0);
+            add(empty, label(copy.text(sending ? "CreatingLink" : "NoActiveLinks"), 16, palette.muted), 0);
             add(empty, action(copy.text("SelectFiles"), false, () -> { page = Page.SEND; render(); }), 12);
             add(content, empty, 16);
             return;
         }
         for (Share share : active) {
             LinearLayout card = card();
-            add(card, label(share.name(), 19, INK), 0);
+            add(card, label(share.name(), 19, palette.ink), 0);
             String summary = copy.count(share.files.size()) + " · " + copy.size(share.totalBytes);
             summary += " · " + copy.text(share.publicNetwork ? "PublicNetwork" : "PrivateNetwork");
-            add(card, label(summary, 13, MUTED), 5);
-            add(card, label(copy.text("ExpiresAt", copy.time(share.expiresAt)), 13, MUTED), 4);
-            if (!share.details.description().isEmpty()) add(card, label(share.details.description(), 14, INK), 7);
-            TextView address = label(share.link(), 13, MUTED);
+            add(card, label(summary, 13, palette.muted), 5);
+            add(card, label(copy.text("ExpiresAt", copy.time(share.expiresAt)), 13, palette.muted), 4);
+            if (!share.details.description().isEmpty()) add(card, label(share.details.description(), 14, palette.ink), 7);
+            TextView address = label(share.link(), 13, palette.muted);
             address.setSingleLine(true);
             address.setEllipsize(TextUtils.TruncateAt.MIDDLE);
             address.setTextIsSelectable(true);
             address.setPadding(dp(9), dp(9), dp(9), dp(9));
-            address.setBackground(shape(PAPER, LINE, 7));
+            address.setBackground(shape(palette.paper, palette.line, 7));
             add(card, address, 10);
             LinearLayout actions = row();
             actions.addView(action(copy.text("CopyLink"), true, () -> copyLink(share)), new LinearLayout.LayoutParams(0, -2, 1));
@@ -605,7 +619,7 @@ public final class MainActivity extends Activity {
             add(card, action(copy.text("StopSharing"), false, () -> { if (service != null) service.revoke(share); }), 3);
             if (share.publicNetwork) {
                 String hint = copy.text(share.invite == null ? "DirectOnly" : "PublicLinkHint");
-                add(card, label(hint, 13, MUTED), 5);
+                add(card, label(hint, 13, palette.muted), 5);
             }
             add(content, card, 13);
         }
@@ -626,7 +640,7 @@ public final class MainActivity extends Activity {
         description.setFilters(new InputFilter[]{new InputFilter.LengthFilter(1200)});
         add(form, name, 5);
         add(form, description, 10);
-        new AlertDialog.Builder(this).setTitle(copy.text(share == null ? "ShareDetails" : "EditLink"))
+        new AlertDialog.Builder(themed).setTitle(copy.text(share == null ? "ShareDetails" : "EditLink"))
             .setView(form).setNegativeButton(copy.text("Cancel"), null)
             .setPositiveButton(copy.text("Save"), (dialog, button) -> {
                 Share.Details next = Share.Details.of(name.getText().toString(), description.getText().toString());
@@ -660,7 +674,7 @@ public final class MainActivity extends Activity {
             text.append("\n\n").append(item.name()).append('\n').append(copy.time(item.time())).append(" · ")
                 .append(item.mode()).append("\n").append(item.address() == null ? copy.text("Unavailable") : item.address());
         }
-        new AlertDialog.Builder(this).setTitle(copy.text("Downloads")).setMessage(text)
+        new AlertDialog.Builder(themed).setTitle(copy.text("Downloads")).setMessage(text)
             .setPositiveButton(android.R.string.ok, null).show();
     }
 
@@ -682,18 +696,18 @@ public final class MainActivity extends Activity {
         add(content, open, 11);
 
         if (receivedAddress != null && receivedAddress.browser() != null && received == null && !working) {
-            add(content, label(copy.text("PublicReceive"), 14, MUTED), 13);
+            add(content, label(copy.text("PublicReceive"), 14, palette.muted), 13);
             if (receivedAddress.direct() != null)
                 add(content, action("HTTPS", false, () -> inspectDirect(receivedAddress.direct())), 8);
         }
         if (received == null) return;
         LinearLayout result = card();
         String title = received.title().isEmpty() ? copy.count(received.files().size()) : received.title();
-        add(result, label(title, 19, INK), 0);
-        if (!received.description().isEmpty()) add(result, label(received.description(), 14, MUTED), 6);
+        add(result, label(title, 19, palette.ink), 0);
+        if (!received.description().isEmpty()) add(result, label(received.description(), 14, palette.muted), 6);
         for (Receiver.FileItem file : received.files()) {
             LinearLayout row = row();
-            row.addView(label(file.name() + "\n" + copy.size(file.size()), 15, INK), new LinearLayout.LayoutParams(0, -2, 1));
+            row.addView(label(file.name() + "\n" + copy.size(file.size()), 15, palette.ink), new LinearLayout.LayoutParams(0, -2, 1));
             TextView download = action(copy.text("Download"), false, () -> chooseDestination(file));
             download.setEnabled(!working);
             row.addView(download);
@@ -704,7 +718,7 @@ public final class MainActivity extends Activity {
             zip.setEnabled(!working);
             add(result, zip, 10);
         }
-        add(result, label(copy.text("ExpiresAt", copy.time(received.expires())), 13, MUTED), 10);
+        add(result, label(copy.text("ExpiresAt", copy.time(received.expires())), 13, palette.muted), 10);
         add(content, result, 15);
     }
 
@@ -807,10 +821,11 @@ public final class MainActivity extends Activity {
     }
 
     private void settings() {
-        new AlertDialog.Builder(this).setTitle(copy.text("Settings"))
-            .setItems(new String[]{copy.text("Language"), copy.text("StartWithDevice"), copy.text("SoftwareLicenses")}, (dialog, choice) -> {
-                if (choice == 0) languages();
-                else if (choice == 1) new AlertDialog.Builder(this).setTitle(copy.text("StartWithDevice"))
+        new AlertDialog.Builder(themed).setTitle(copy.text("Settings"))
+            .setItems(new String[]{copy.text("Theme"), copy.text("Language"), copy.text("StartWithDevice"), copy.text("SoftwareLicenses")}, (dialog, choice) -> {
+                if (choice == 0) themes();
+                else if (choice == 1) languages();
+                else if (choice == 2) new AlertDialog.Builder(themed).setTitle(copy.text("StartWithDevice"))
                     .setMultiChoiceItems(new String[]{copy.text("PairBackground")}, new boolean[]{DeviceBook.background(this)}, (box, item, on) -> {
                         DeviceBook.setBackground(this, on);
                         syncDeviceBackground();
@@ -819,10 +834,46 @@ public final class MainActivity extends Activity {
                     String text = CopyText.asset(this, "NOTICE") + "\n\n" + CopyText.asset(this, "LICENSE")
                         + "\n\n" + CopyText.asset(this, "nanohttpd-LICENSE.txt")
                         + "\n\n" + CopyText.asset(this, "device-NOTICE.txt");
-                    new AlertDialog.Builder(this).setTitle(copy.text("SoftwareLicenses")).setMessage(text)
+                    new AlertDialog.Builder(themed).setTitle(copy.text("SoftwareLicenses")).setMessage(text)
                         .setPositiveButton(android.R.string.ok, null).show();
                 } catch (IOException ex) { notice(copy.text("Unavailable"), true); }
             }).show();
+    }
+
+    private void themes() {
+        new AlertDialog.Builder(themed).setTitle(copy.text("Theme"))
+            .setSingleChoiceItems(new String[]{copy.text("DayTheme"), copy.text("NightTheme")}, palette == Palette.NIGHT ? 1 : 0,
+                (dialog, index) -> {
+                    dialog.dismiss();
+                    Palette selected = index == 1 ? Palette.NIGHT : Palette.DAY;
+                    if (selected == palette) return;
+                    CopyText.settings(this).edit().putBoolean(NIGHT_THEME, index == 1).apply();
+                    palette = selected;
+                    themed = new ContextThemeWrapper(this, palette.style);
+                    applyWindowColors();
+                    render();
+                }).setNegativeButton(copy.text("Cancel"), null).show();
+    }
+
+    private void applyWindowColors() {
+        root.setBackgroundColor(palette.paper);
+        rule.setBackgroundColor(palette.line);
+        message.setTextColor(palette.ink);
+        message.setBackgroundColor(messageWarning ? palette.warning : palette.notice);
+        var window = getWindow();
+        window.setStatusBarColor(palette.paper);
+        window.setNavigationBarColor(palette.paper);
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController controller = window.getInsetsController();
+            if (controller != null) {
+                int bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(palette == Palette.DAY ? bars : 0, bars);
+            }
+        } else {
+            View decor = window.getDecorView();
+            int bars = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            decor.setSystemUiVisibility((decor.getSystemUiVisibility() & ~bars) | (palette == Palette.DAY ? bars : 0));
+        }
     }
 
     private void languages() {
@@ -830,7 +881,7 @@ public final class MainActivity extends Activity {
         names[0] = copy.text("SystemLanguage");
         String current = CopyText.settings(this).getString("language", "");
         int selected = java.util.Arrays.asList(CopyText.LANGUAGES).indexOf(current);
-        new AlertDialog.Builder(this).setTitle(copy.text("Language"))
+        new AlertDialog.Builder(themed).setTitle(copy.text("Language"))
             .setSingleChoiceItems(names, Math.max(0, selected), (dialog, index) -> {
                 CopyText.settings(this).edit().putString("language", CopyText.LANGUAGES[index]).apply();
                 copy = new CopyText(this);
@@ -841,13 +892,14 @@ public final class MainActivity extends Activity {
     }
 
     private void notice(String value, boolean warning) {
+        messageWarning = warning;
         message.setText(value);
-        message.setBackgroundColor(warning ? 0xFFFFEEE1 : 0xFFE9EDE7);
+        message.setBackgroundColor(warning ? palette.warning : palette.notice);
         message.setVisibility(View.VISIBLE);
     }
 
     private TextView heading(String text) {
-        TextView view = label(text, 30, INK);
+        TextView view = label(text, 30, palette.ink);
         view.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         return view;
     }
@@ -861,34 +913,34 @@ public final class MainActivity extends Activity {
     }
 
     private EditText field(String hint, String text) {
-        EditText field = new EditText(this);
+        EditText field = new EditText(themed);
         field.setTextSize(15);
-        field.setTextColor(INK);
-        field.setHintTextColor(MUTED);
+        field.setTextColor(palette.ink);
+        field.setHintTextColor(palette.muted);
         field.setPadding(dp(11), dp(11), dp(11), dp(11));
         field.setMinHeight(dp(48));
-        field.setBackground(shape(Color.WHITE, LINE, 9));
+        field.setBackground(shape(palette.surface, palette.line, 9));
         field.setHint(hint);
         field.setText(text);
         return field;
     }
 
     private TextView action(String text, boolean primary, Runnable click) {
-        TextView view = label(text, 14, primary ? Color.WHITE : INK);
+        TextView view = label(text, 14, primary ? palette.paper : palette.ink);
         view.setGravity(Gravity.CENTER);
         view.setPadding(dp(12), dp(5), dp(12), dp(5));
         view.setMinimumHeight(dp(44));
         view.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        view.setBackground(new RippleDrawable(ColorStateList.valueOf(primary ? 0x35FFFFFF : 0x16000000),
-            shape(primary ? INK : Color.WHITE, primary ? 0 : LINE, 9), null));
+        view.setBackground(new RippleDrawable(ColorStateList.valueOf(primary ? palette.primaryRipple : palette.ripple),
+            shape(primary ? palette.ink : palette.surface, primary ? 0 : palette.line, 9), null));
         view.setFocusable(true);
         view.setOnClickListener(v -> click.run());
         return view;
     }
 
     private Spinner choice(String[] items, int selection, java.util.function.IntConsumer onChange) {
-        Spinner spinner = new Spinner(this, Spinner.MODE_DROPDOWN);
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, items);
+        Spinner spinner = new Spinner(themed, Spinner.MODE_DROPDOWN);
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(themed, android.R.layout.simple_spinner_item, items);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spinner.setAdapter(adapter);
         spinner.setSelection(selection);
@@ -905,7 +957,7 @@ public final class MainActivity extends Activity {
 
     private LinearLayout card() {
         LinearLayout card = column();
-        card.setBackground(shape(Color.WHITE, LINE, 13));
+        card.setBackground(shape(palette.surface, palette.line, 13));
         card.setPadding(dp(14), dp(13), dp(14), dp(13));
         return card;
     }

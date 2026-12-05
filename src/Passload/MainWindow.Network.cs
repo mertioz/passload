@@ -11,7 +11,8 @@ using Passload.Core;
 
 namespace Passload;
 
-internal sealed record Settings(int Port, string Manual, string? PublicHost = null, string? Language = null, bool? DeviceStartup = null)
+internal sealed record Settings(int Port, string Manual, string? PublicHost = null, string? Language = null,
+    bool? DeviceStartup = null, bool NightTheme = false)
 {
     private static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Passload", "settings.json");
     public static Settings Load()
