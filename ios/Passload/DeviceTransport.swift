@@ -172,17 +172,17 @@ struct DeviceTransport {
         request.httpMethod = "POST"
         request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
         let task = session.uploadTask(withStreamedRequest: request)
-        async let written: Void = {
-            do {
-                try await writePayload(manifest: manifest, files: files, key: key) { try await pipe.write($0) }
-                pipe.finish()
-            } catch {
-                pipe.cancel()
-                task.cancel()
-                throw error
-            }
-        }()
         try await withTaskCancellationHandler {
+            async let written: Void = {
+                do {
+                    try await writePayload(manifest: manifest, files: files, key: key) { try await pipe.write($0) }
+                    pipe.finish()
+                } catch {
+                    pipe.cancel()
+                    task.cancel()
+                    throw error
+                }
+            }()
             try await pipe.start(task)
             try await written
         } onCancel: {
