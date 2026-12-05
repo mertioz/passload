@@ -26,17 +26,31 @@ workflows:
   passload-ios-upload:
     <<: *passload-ios-archive
     name: Passload iOS — envoi vers App Store Connect
-    inputs:
+    inputs: &passload-app-store-inputs
       app_store_connect_integration:
         description: Nom de l’intégration App Store Connect dans Codemagic
         type: string
-    integrations:
+    integrations: &passload-app-store-integration
       app_store_connect: ${{ inputs.app_store_connect_integration }}
     publishing:
       app_store_connect:
         auth: integration
         submit_to_testflight: false
         submit_to_app_store: false
+
+  passload-ios-screenshots:
+    name: Passload iOS — captures App Store
+    instance_type: mac_mini_m2
+    max_build_duration: 15
+    inputs: *passload-app-store-inputs
+    integrations: *passload-app-store-integration
+    scripts:
+      - name: Ajouter les captures à la fiche iOS 1.0.0
+        script: |
+          set -euo pipefail
+          python3 -m venv .venv-app-store
+          .venv-app-store/bin/python -m pip install --quiet --disable-pip-version-check cryptography==50.0.1
+          .venv-app-store/bin/python ios/app_store_screenshots.py ios/store/fr-FR/*.png
 
   passload-ios-preview:
     name: Passload iOS — vérifications et captures
