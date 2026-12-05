@@ -57,6 +57,7 @@ internal static class DeviceCheck
                 foreach (var index in new[] { 2, 3, 4 }) await DeviceWire.WriteAsync(client.Stream, client.DataKey, index, [], token);
                 var receipt = await DeviceWire.ReadAsync(client.Stream, client.ReceiptKey, 0, DeviceWire.ControlSize, token);
                 Require(DeviceWire.FromJson<JsonElement>(receipt).GetProperty("ok").GetBoolean(), "delivery acknowledged after publishing");
+                await WaitForCloseAsync(client.Stream, token);
             }
             var receiptDelivery = await eventReceived.Task.WaitAsync(token);
             var delivered = receiptDelivery.Paths.Single();
@@ -72,6 +73,7 @@ internal static class DeviceCheck
                 interrupted.Socket.Client.Shutdown(SocketShutdown.Send);
                 var receipt = await DeviceWire.ReadAsync(interrupted.Stream, interrupted.ReceiptKey, 0, DeviceWire.ControlSize, token);
                 Require(!DeviceWire.FromJson<JsonElement>(receipt).GetProperty("ok").GetBoolean(), "interrupted transfer is not acknowledged");
+                await WaitForCloseAsync(interrupted.Stream, token);
             }
             Require(Directory.GetFileSystemEntries(desktop).SequenceEqual([delivered]), "interrupted data removed from desktop");
             reloaded.Forget(phone);
@@ -120,7 +122,14 @@ internal static class DeviceCheck
     private static async Task<JsonElement> PairAsync(int port, byte[] key, string id, CancellationToken token)
     {
         using var pair = await JoinAsync(port, key, "pair", id, token);
+        await WaitForCloseAsync(pair.Stream, token);
         return pair.Reply;
+    }
+
+    private static async Task WaitForCloseAsync(NetworkStream stream, CancellationToken token)
+    {
+        // The reply can arrive before the receiver has released its session slot.
+        if (await stream.ReadAsync(new byte[1], token) != 0) throw new InvalidDataException("Unexpected bytes after the final reply");
     }
 
     private sealed record Client(TcpClient Socket, NetworkStream Stream, JsonElement Reply, byte[] DataKey, byte[] ReceiptKey) : IDisposable
