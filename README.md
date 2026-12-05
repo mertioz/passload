@@ -12,7 +12,7 @@ Cet installateur ajoute Passload au menu Démarrer et à **Applications install�
 
 ### Android
 
-**[Télécharger Passload pour Android](https://github.com/mertioz/passload/releases/download/android-v1.1.2/Passload-Android.apk)**
+**[Télécharger Passload 1.1.3 pour Android](https://github.com/mertioz/passload/releases/download/android-v1.1.3/Passload-Android.apk)**
 
 L’APK signé s’installe sur Android 8 ou une version ultérieure.
 
