@@ -8,6 +8,10 @@ Cloudflare héberge la page de réception publique. Pour établir une connexion 
 
 En ouvrant un ancien lien GitHub Pages dans **Recevoir**, le lecteur intégré peut utiliser l’ancien relais chiffré si l’expéditeur l’avait autorisé. Dans ce cas, le relais transmet les données chiffrées pendant le téléchargement.
 
+## Appareils associés
+
+Le code temporaire établit une clé d’association distincte, conservée localement sur le téléphone et l’ordinateur avec le nom de l’autre appareil. Les envois sont chiffrés de bout en bout. Sur Internet, Piping Server voit l’adresse IP des appareils et les informations nécessaires pour acheminer le flux chiffré. Le service transmet ce flux en continu sans conserver les fichiers. Les textes, liens et fichiers reçus sont enregistrés sur le bureau de l’ordinateur jusqu’à ce que vous les supprimiez. Pour retirer l’accès à l’ordinateur, dissociez le téléphone dans Passload sur l’ordinateur.
+
 ## Données conservées sur l’appareil
 
 Sous Windows, Passload enregistre localement les paramètres de connexion et l’historique des transferts terminés. L’historique contient le nom du partage, le nom du fichier, l’heure, le mode de transfert et l’adresse IP du destinataire quand elle est observable. Il est limité aux 5 000 derniers transferts des 30 derniers jours. Vous pouvez retirer l’historique de l’appareil en supprimant les journaux de Passload après avoir fermé l’application.

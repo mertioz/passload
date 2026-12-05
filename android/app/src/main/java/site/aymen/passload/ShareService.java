@@ -7,12 +7,14 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.ClipData;
 import android.content.Intent;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Binder;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.provider.OpenableColumns;
 
 import java.io.File;
 import java.io.IOException;
@@ -31,11 +33,14 @@ import java.util.concurrent.TimeUnit;
 public final class ShareService extends Service {
     static final String CREATE = "site.aymen.passload.CREATE";
     static final String STOP = "site.aymen.passload.STOP";
+    static final String DEVICES = "site.aymen.passload.DEVICES";
+    static final String PUSH = "site.aymen.passload.PUSH";
     private static final long MAX_LIFETIME = 7L * 24 * 60 * 60 * 1000;
     private static final int NOTIFICATION = 74;
     private static final String CHANNEL = "active_shares";
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService preparation = Executors.newSingleThreadExecutor();
+    private final ExecutorService deviceWorker = Executors.newSingleThreadExecutor();
     private final ThreadPoolExecutor zipWorkers = new ThreadPoolExecutor(0, 4, 30, TimeUnit.SECONDS,
         new SynchronousQueue<>());
     private final ConcurrentHashMap<String, Share> shares = new ConcurrentHashMap<>();
@@ -51,6 +56,8 @@ public final class ShareService extends Service {
     private volatile int pending;
     private volatile boolean destroyed;
     private boolean foreground;
+    private boolean pushing;
+    private String deviceResult;
 
     interface Listener {
         void changed(Share created, String error);
@@ -79,16 +86,22 @@ public final class ShareService extends Service {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent == null) { stopSelf(); return START_NOT_STICKY; }
+        if (intent == null || DEVICES.equals(intent.getAction())) {
+            if (DeviceBook.shouldListen(this)) foreground();
+            idle();
+            return restartMode();
+        }
         if (STOP.equals(intent.getAction())) {
             stopAll();
-            return START_NOT_STICKY;
+            return restartMode();
         }
-        if (!CREATE.equals(intent.getAction())) return START_NOT_STICKY;
-        if (!foreground) {
-            startForeground(NOTIFICATION, notification());
-            foreground = true;
+        if (PUSH.equals(intent.getAction())) {
+            foreground();
+            push(intent);
+            return restartMode();
         }
+        if (!CREATE.equals(intent.getAction())) return restartMode();
+        foreground();
 
         ClipData chosen = intent.getClipData();
         long duration = intent.getLongExtra("duration", 0);
@@ -96,7 +109,7 @@ public final class ShareService extends Service {
             duration <= 0 || duration > MAX_LIFETIME) {
             report(null, "CreateFailed");
             idle();
-            return START_NOT_STICKY;
+            return restartMode();
         }
         List<Uri> uris = new ArrayList<>();
         for (int i = 0; i < chosen.getItemCount(); i++) uris.add(chosen.getItemAt(i).getUri());
@@ -108,7 +121,72 @@ public final class ShareService extends Service {
         report(null, null);
         schedule();
         preparation.execute(() -> prepare(uris, publicNetwork, duration, detail, requestGeneration));
-        return START_NOT_STICKY;
+        return restartMode();
+    }
+
+    private int restartMode() { return DeviceBook.shouldListen(this) ? START_STICKY : START_NOT_STICKY; }
+
+    private void foreground() {
+        if (foreground) return;
+        startForeground(NOTIFICATION, notification());
+        foreground = true;
+    }
+
+    private void push(Intent intent) {
+        if (pushing) return;
+        String id = intent.getStringExtra("device");
+        ClipData selection = intent.getClipData();
+        String text = intent.getStringExtra("text");
+        DeviceTransfer.Device device = DeviceBook.read(this).stream()
+            .filter(candidate -> DeviceBook.id(candidate).equals(id)).findFirst().orElse(null);
+        if (device == null || text == null || text.length() > DeviceWire.MAX_TEXT ||
+            selection != null && selection.getItemCount() > DeviceWire.MAX_FILES) {
+            deviceResult = "DeviceSendFailed";
+            report(null, null);
+            idle();
+            return;
+        }
+        pushing = true;
+        deviceResult = null;
+        updateForeground();
+        report(null, null);
+        deviceWorker.execute(() -> {
+            String result = "DeviceSent";
+            try {
+                List<DeviceTransfer.Document> files = new ArrayList<>();
+                if (selection != null) for (int i = 0; i < selection.getItemCount(); i++) {
+                    Uri uri = selection.getItemAt(i).getUri();
+                    if (uri == null || !"content".equals(uri.getScheme())) throw new IOException("Invalid file URI");
+                    files.add(new DeviceTransfer.Document(displayName(uri), () -> getContentResolver().openInputStream(uri)));
+                }
+                new DeviceTransfer().push(device, new DeviceTransfer.Payload(text, files));
+            } catch (Exception ex) { result = "DeviceSendFailed"; }
+            String status = result;
+            main.post(() -> {
+                if (destroyed) return;
+                pushing = false;
+                deviceResult = status;
+                report(null, null);
+                idle();
+            });
+        });
+    }
+
+    private String displayName(Uri uri) {
+        try (Cursor metadata = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (metadata != null && metadata.moveToFirst()) {
+                String name = metadata.getString(0);
+                if (name != null && !name.isEmpty()) return name.substring(0, Math.min(256, name.length()));
+            }
+        } catch (RuntimeException ignored) { }
+        return "Passload";
+    }
+
+    boolean pushing() { return pushing; }
+    String takeDeviceResult() {
+        String result = deviceResult;
+        deviceResult = null;
+        return result;
     }
 
     private void prepare(List<Uri> uris, boolean publicNetwork, long duration, Share.Details detail, int requestGeneration) {
@@ -255,9 +333,14 @@ public final class ShareService extends Service {
             return;
         }
         main.removeCallbacks(timer);
-        if (awake.isHeld()) awake.release();
+        if (!pushing && awake.isHeld()) awake.release();
         if (engine != null) { engine.close(); engine = null; }
         closeServerWhenIdle();
+        if (pushing || DeviceBook.shouldListen(this)) {
+            foreground();
+            updateForeground();
+            return;
+        }
         if (foreground) {
             stopForeground(STOP_FOREGROUND_REMOVE);
             foreground = false;
@@ -277,24 +360,25 @@ public final class ShareService extends Service {
     }
 
     private void updateForeground() {
-        if ((!shares.isEmpty() || pending > 0) && !awake.isHeld()) awake.acquire(MAX_LIFETIME + 60_000);
+        if ((!shares.isEmpty() || pending > 0 || pushing) && !awake.isHeld()) awake.acquire(MAX_LIFETIME + 60_000);
         if (foreground) getSystemService(NotificationManager.class).notify(NOTIFICATION, notification());
     }
 
     private Notification notification() {
         CopyText copy = new CopyText(this);
         int count = shares.size();
-        String body = count == 0 ? copy.text("CreatingLink") :
-            copy.text(count == 1 ? "TrayLinksOne" : "TrayLinksMany", count);
+        String body = count > 0 ? copy.text(count == 1 ? "TrayLinksOne" : "TrayLinksMany", count) :
+            copy.text(pending > 0 ? "CreatingLink" : pushing ? "DeviceSending" : "PairBackground");
         PendingIntent open = PendingIntent.getActivity(this, 0,
             new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop = PendingIntent.getService(this, 0, new Intent(this, ShareService.class).setAction(STOP),
             PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_transfer)
+        Notification.Builder builder = new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_transfer)
             .setContentTitle("Passload").setContentText(body).setContentIntent(open)
-            .addAction(new Notification.Action.Builder(null, copy.text("StopAll"), stop).build())
-            .setOngoing(true).setOnlyAlertOnce(true).build();
+            .setOngoing(true).setOnlyAlertOnce(true);
+        if (count > 0 || pending > 0) builder.addAction(new Notification.Action.Builder(null, copy.text("StopAll"), stop).build());
+        return builder.build();
     }
 
     private void report(Share created, String error) {
@@ -309,6 +393,7 @@ public final class ShareService extends Service {
         if (awake != null && awake.isHeld()) awake.release();
         closeServerWhenIdle();
         preparation.shutdown();
+        deviceWorker.shutdownNow();
         zipWorkers.shutdownNow();
         listeners.clear();
         super.onDestroy();

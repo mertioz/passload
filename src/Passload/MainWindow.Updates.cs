@@ -23,7 +23,7 @@ public partial class MainWindow
         CheckUpdateButton.IsEnabled = AppUpdate.Available;
         if (!AppUpdate.Available) return;
         AppUpdate.CleanOldDownloads();
-        if (startup == "--update-incomplete")
+        if (startup is "--update-incomplete" or "--update-incomplete-background")
         {
             _nextUpdateCheck = DateTimeOffset.UtcNow.AddHours(1);
             Notice(Locale.Text("UpdateReplaceFailed"), true);
@@ -66,7 +66,7 @@ public partial class MainWindow
                 return;
             }
             _pendingUpdate = update;
-            if (update is not null && (HasWork || HasDraft))
+            if (update is not null && (HasTransferWork || HasDraft))
                 Notice(Locale.Text("UpdateWaiting", update.Version.ToString(3)));
             else if (manual && update is null) Notice(Locale.Text("UpToDate", AppUpdate.Version.ToString(3)));
         }
@@ -83,12 +83,13 @@ public partial class MainWindow
 
     private async Task ApplyPendingUpdateAsync()
     {
-        if (_closing || _installingUpdate || !IsEnabled || _dialogOpen || HasWork || HasDraft || _pendingUpdate is not { } update) return;
+        if (_closing || _installingUpdate || !IsEnabled || _dialogOpen || HasTransferWork || _devices.Invitation is not null || HasDraft || _pendingUpdate is not { } update) return;
         _installingUpdate = true;
         IsEnabled = false;
         try
         {
-            await AppUpdate.StartInstallerAsync(update, reopen: IsVisible, _lifetime.Token);
+            var presentation = IsVisible ? "show" : HasDeviceListener ? "background" : "stay-closed";
+            await AppUpdate.StartInstallerAsync(update, presentation, _lifetime.Token);
             await QuitAsync();
         }
         catch (Exception ex)

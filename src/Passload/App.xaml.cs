@@ -21,7 +21,7 @@ public partial class App : Application
         base.OnStartup(e);
         if (e.Args is ["--install-update", var previous, var hash, var presentation] && int.TryParse(previous, out var previousId))
         {
-            Shutdown(AppUpdate.Install(previousId, hash, presentation == "show"));
+            Shutdown(AppUpdate.Install(previousId, hash, presentation));
             return;
         }
         if (e.Args is ["--authorize-port", var value] && int.TryParse(value, out var port) && port is >= 1024 and <= 65535)
@@ -29,6 +29,12 @@ public partial class App : Application
             Shutdown(Firewall.Authorize(port));
             return;
         }
+        if (e.Args is ["--authorize-devices"])
+        {
+            Shutdown(Firewall.AuthorizeDevices());
+            return;
+        }
+        var background = e.Args is ["--background" or "--updated-background" or "--update-incomplete-background"] || DeviceStartup.IsStartupActivation();
         using var identity = WindowsIdentity.GetCurrent();
         var scope = @"Local\Passload-Tls-" + (identity.User?.Value ?? Environment.UserName);
         _showWindow = new EventWaitHandle(false, EventResetMode.AutoReset, scope + "-show");
@@ -37,7 +43,7 @@ public partial class App : Application
         catch (AbandonedMutexException) { _owner = true; }
         if (!_owner)
         {
-            _showWindow.Set();
+            if (!background) _showWindow.Set();
             Shutdown();
             return;
         }
@@ -46,8 +52,9 @@ public partial class App : Application
         MainWindow = window;
         _activation = ThreadPool.RegisterWaitForSingleObject(_showWindow,
             (_, _) => Dispatcher.BeginInvoke(new Action(window.Reopen)), null, Timeout.Infinite, false);
-        window.Show();
         window.StartUpdateChecks(e.Args.Length == 1 ? e.Args[0] : null);
+        if (background) window.StartInTray();
+        else window.Show();
     }
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
@@ -69,11 +76,16 @@ public partial class App : Application
 internal static class Firewall
 {
     private const int Tcp = 6;
+    private const int Udp = 17;
     private const int Inbound = 1;
     private const int Allow = 1;
     private static readonly int[] Profiles = [1, 2, 4];
 
-    public static int Authorize(int port)
+    public static int AuthorizeDevices() => Authorize(DeviceInbox.Port, Tcp, true) | Authorize(DeviceInbox.Port, Udp, true);
+
+    public static int Authorize(int port) => Authorize(port, Tcp, false);
+
+    private static int Authorize(int port, int protocol, bool local)
     {
         try
         {
@@ -81,14 +93,16 @@ internal static class Firewall
             dynamic rule = Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FWRule", true)!)!;
             var executable = Environment.ProcessPath!;
             var installation = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(executable.ToUpperInvariant())).AsSpan(0, 5));
-            rule.Name = $"Passload TCP {port} ({installation})";
+            var transport = protocol == Tcp ? "TCP" : "UDP";
+            rule.Name = $"Passload {transport} {port} ({installation})" + (local ? " LAN" : "");
             rule.Description = Locale.Text("FirewallDescription");
             rule.ApplicationName = executable;
-            rule.Protocol = Tcp;
+            rule.Protocol = protocol;
             rule.LocalPorts = port.ToString(CultureInfo.InvariantCulture);
             rule.Direction = Inbound;
             rule.Action = Allow;
             rule.Profiles = int.MaxValue;
+            if (local) rule.RemoteAddresses = "LocalSubnet";
             rule.Enabled = true;
             policy.Rules.Add(rule);
             return 0;
@@ -100,7 +114,7 @@ internal static class Firewall
     {
         cancellation.ThrowIfCancellationRequested();
         if (WindowsPackage.HasIdentity) return;
-        if (!NeedsAuthorization(port)) return;
+        if (!NeedsAuthorization(port, Tcp, false)) return;
         try { await RequestAsync(port, cancellation); }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
@@ -108,7 +122,14 @@ internal static class Firewall
         }
     }
 
-    private static bool NeedsAuthorization(int port)
+    public static Task EnsureLocalDevicesAsync(CancellationToken cancellation)
+    {
+        if (WindowsPackage.HasIdentity || !NeedsAuthorization(DeviceInbox.Port, Tcp, true) && !NeedsAuthorization(DeviceInbox.Port, Udp, true))
+            return Task.CompletedTask;
+        return RequestCommandAsync(["--authorize-devices"], cancellation);
+    }
+
+    private static bool NeedsAuthorization(int port, int protocol, bool local)
     {
         try
         {
@@ -121,12 +142,12 @@ internal static class Firewall
             if (blockedByDefault == 0) return false;
             foreach (dynamic rule in policy.Rules)
             {
-                if (!rule.Enabled || rule.Direction != Inbound || rule.Action != Allow || rule.Protocol is not (Tcp or 256) ||
-                    rule.RemoteAddresses != "*" || rule.LocalAddresses != "*" ||
+                if (!rule.Enabled || rule.Direction != Inbound || rule.Action != Allow || rule.Protocol != protocol && rule.Protocol != 256 ||
+                    rule.RemoteAddresses != "*" && (!local || rule.RemoteAddresses != "LocalSubnet") || rule.LocalAddresses != "*" ||
                     rule.ServiceName is string service && service.Length != 0) continue;
                 if (rule.ApplicationName is string app && app.Length != 0 &&
                     !string.Equals(Environment.ExpandEnvironmentVariables(app), Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)) continue;
-                if (rule.Protocol == Tcp && (rule.RemotePorts != "*" || !IncludesPort((string?)rule.LocalPorts, port))) continue;
+                if (rule.Protocol == protocol && (rule.RemotePorts != "*" || !IncludesPort((string?)rule.LocalPorts, port))) continue;
                 blockedByDefault &= ~(int)rule.Profiles;
                 if (blockedByDefault == 0) return false;
             }
@@ -147,11 +168,13 @@ internal static class Firewall
         }) == true;
     }
 
-    public static async Task RequestAsync(int port, CancellationToken cancellation = default)
+    public static Task RequestAsync(int port, CancellationToken cancellation = default) =>
+        RequestCommandAsync(["--authorize-port", port.ToString(CultureInfo.InvariantCulture)], cancellation);
+
+    private static async Task RequestCommandAsync(string[] arguments, CancellationToken cancellation)
     {
         var info = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
-        info.ArgumentList.Add("--authorize-port");
-        info.ArgumentList.Add(port.ToString(CultureInfo.InvariantCulture));
+        foreach (var argument in arguments) info.ArgumentList.Add(argument);
         using var process = Process.Start(info) ?? throw new InvalidOperationException(Locale.Text("FirewallOpenFailed"));
         await process.WaitForExitAsync(cancellation);
         if (process.ExitCode != 0) throw new InvalidOperationException(Locale.Text("FirewallSaveFailed"));

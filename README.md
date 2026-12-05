@@ -12,7 +12,7 @@ Cet installateur ajoute Passload au menu Démarrer et à **Applications install�
 
 ### Android
 
-**[Télécharger Passload pour Android](https://github.com/mertioz/passload/releases/download/android-v1.0.0/Passload-Android.apk)**
+**[Télécharger Passload pour Android](https://github.com/mertioz/passload/releases/download/android-v1.1.0/Passload-Android.apk)**
 
 L’APK signé s’installe sur Android 8 ou une version ultérieure.
 
@@ -51,7 +51,7 @@ Les éditions GitHub vérifient les versions au lancement et toutes les heures. 
 
 ### Partager en arrière-plan
 
-Fermer la fenêtre range Passload près de l’horloge tant qu’un partage ou un transfert est en cours. Chaque lien garde sa propre expiration. Quand le dernier lien et le dernier transfert sont terminés, Passload se ferme automatiquement si la fenêtre est masquée. Double-cliquez sur l’icône ou relancez l’exécutable pour retrouver la même session. **Quitter Passload**, dans le menu de l’icône, arrête tous les liens.
+Fermer la fenêtre range Passload près de l’horloge tant qu’un partage, un transfert ou une association est actif. Chaque lien garde sa propre expiration. Double-cliquez sur l’icône ou relancez l’exécutable pour retrouver la même session. **Quitter Passload**, dans le menu de l’icône, arrête l’écoute et les liens en cours.
 
 Passload empêche la veille automatique de Windows pendant un partage actif. Une mise en veille volontaire ou une coupure du réseau interrompt l’accès pendant cette période. Les liens cessent de fonctionner lorsque le PC s’éteint. Si le port préféré est occupé, un partage automatique peut utiliser un autre port libre.
 
@@ -70,6 +70,16 @@ Ouvrez le lien complet dans un navigateur récent ou collez-le dans **Recevoir**
 Dans **Envoyer**, sélectionnez vos fichiers, choisissez le réseau et la durée, puis créez le lien. **Liens** permet de le copier, de le partager, de modifier son nom et sa description, ou de consulter ses téléchargements. La notification maintient le partage actif en arrière-plan.
 
 Le réseau privé permet de télécharger sur le même Wi-Fi. Le réseau public utilise WebRTC en priorité. Le secours HTTPS dépend de l’accessibilité de l’adresse du téléphone. Dans **Recevoir**, les liens directs sont vérifiés par empreinte et les liens publics WebRTC s’ouvrent dans le navigateur.
+
+## Envoyer directement sur le bureau de son ordinateur
+
+1. Sur Windows, choisissez **Appareils → Associer un appareil**. Sur Linux ou macOS, lancez `passload --pair` dans le terminal. Le code à 16 caractères est valable dix minutes.
+2. Sur Android, ouvrez **PC** et scannez le QR code ou saisissez ce code. Vous pourrez ensuite envoyer du texte, un lien ou des fichiers à cet ordinateur. Vous pouvez aussi choisir **Passload** depuis le menu **Partager** d’une autre application Android.
+3. Le contenu arrive sur le bureau de l’ordinateur. Lorsque vous envoyez plusieurs éléments à la fois, Passload les rassemble dans un dossier. Sous Windows, la notification permet aussi de copier le texte ou d’ouvrir un lien HTTPS ou HTTP.
+
+L’association est enregistrée sur les deux appareils. Sur Windows, **Appareils** permet d’activer ou de désactiver le lancement à la connexion. Sous Linux et macOS, `--pair` installe l’écoute au démarrage de la session utilisateur, avec XDG Autostart ou un LaunchAgent. `passload --devices` liste les appareils et `passload --forget-device ID` révoque une association. Sous Android, **Paramètres → Lancer Passload au démarrage** gère le service en arrière-plan après le déverrouillage.
+
+Les deux appareils doivent être en ligne au moment de l’envoi. Sur le même réseau, la connexion directe utilise le port **47832** en UDP pour la découverte et en TCP pour le transfert. Le pare-feu de l’ordinateur doit l’autoriser sur le réseau local. Sur des réseaux séparés, le relais public Piping Server transmet les données chiffrées en continu, sans stocker les fichiers. Cette fonction ne nécessite aucune redirection de ports sur la box. L’écoute au repos ne bloque pas la veille.
 
 ## Réseau public
 

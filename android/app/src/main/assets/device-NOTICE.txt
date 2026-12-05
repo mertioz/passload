@@ -1,0 +1,11 @@
+ZXing and ZXing Android Embedded
+Copyright (c) ZXing authors and Journey Mobile, Inc.
+https://github.com/zxing/zxing
+https://github.com/journeyapps/zxing-android-embedded
+
+OkHttp and Okio
+Copyright (c) Square, Inc.
+https://github.com/square/okhttp
+https://github.com/square/okio
+
+Distributed under the Apache License, Version 2.0. See LICENSE.

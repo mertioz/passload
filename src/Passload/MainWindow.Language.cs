@@ -61,6 +61,7 @@ public partial class MainWindow
         UpdateDraft();
         RefreshLinks();
         RefreshIncoming();
+        if (DevicesPage.Visibility == Visibility.Visible) RenderDevices();
         if (_receiveMessageKey is { } key) DownloadText.Text = Locale.Text(key);
         DisplayNetwork();
     }

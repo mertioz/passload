@@ -35,6 +35,8 @@ import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
 
+import com.google.zxing.integration.android.IntentIntegrator;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -47,9 +49,9 @@ public final class MainActivity extends Activity {
     private static final int INK = Color.rgb(32, 33, 32);
     private static final int MUTED = Color.rgb(94, 97, 94);
     private static final int LINE = Color.rgb(223, 225, 222);
-    private static final int PICK_FILES = 1, SAVE_FILE = 2, NOTIFY = 3;
+    private static final int PICK_FILES = 1, SAVE_FILE = 2, NOTIFY = 3, PICK_DEVICE_FILES = 4, NOTIFY_DEVICE = 5;
     private static final long[] DURATIONS = {900_000, 3_600_000, 86_400_000, 604_800_000};
-    private enum Page { SEND, RECEIVE, LINKS }
+    private enum Page { SEND, RECEIVE, LINKS, DEVICES }
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final LinkedHashMap<Uri, Share.Source> draft = new LinkedHashMap<>();
@@ -68,9 +70,14 @@ public final class MainActivity extends Activity {
     private Receiver.Manifest received;
     private String destinationLink;
     private Receiver.FileItem destinationFile;
+    private final ArrayList<Uri> deviceFiles = new ArrayList<>();
+    private String deviceText = "", deviceCode = "", pairingId, pairingCode;
+    private int computerIndex;
+    private boolean pairing, pushing;
 
     private final ShareService.Listener changes = (created, error) -> {
         sending = service != null && service.creating();
+        deviceState();
         if (error != null) notice(copy.text(error), true);
         if (created != null) {
             draft.clear();
@@ -86,6 +93,7 @@ public final class MainActivity extends Activity {
             service = ((ShareService.LocalBinder) binder).service();
             service.subscribe(changes);
             sending = service.creating();
+            deviceState();
             render();
         }
 
@@ -105,6 +113,11 @@ public final class MainActivity extends Activity {
             duration = saved.getInt("duration", 1);
             detail = Share.Details.of(saved.getString("title"), saved.getString("description"));
             receiveUrl = saved.getString("receive", "");
+            deviceText = saved.getString("deviceText", "");
+            deviceCode = saved.getString("deviceCode", "");
+            computerIndex = saved.getInt("computerIndex");
+            ArrayList<Uri> files = saved.getParcelableArrayList("deviceFiles");
+            if (files != null) deviceFiles.addAll(files);
             destinationLink = saved.getString("destinationLink");
             if (saved.containsKey("destinationId"))
                 destinationFile = new Receiver.FileItem(saved.getInt("destinationId"), saved.getString("destinationName"),
@@ -143,6 +156,7 @@ public final class MainActivity extends Activity {
         message.setVisibility(View.GONE);
         root.addView(message);
         setContentView(root);
+        if (saved == null) sharedToComputer(getIntent());
         render();
         if (saved != null) {
             ArrayList<Uri> previous = saved.getParcelableArrayList("draft");
@@ -153,6 +167,14 @@ public final class MainActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         bound = bindService(new Intent(this, ShareService.class), connection, Context.BIND_AUTO_CREATE);
+        if (DeviceBook.shouldListen(this)) syncDeviceBackground();
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        sharedToComputer(intent);
+        render();
     }
 
     @Override protected void onStop() {
@@ -174,6 +196,10 @@ public final class MainActivity extends Activity {
         out.putString("title", detail.title());
         out.putString("description", detail.description());
         out.putString("receive", receiveUrl);
+        out.putString("deviceText", deviceText);
+        out.putString("deviceCode", deviceCode);
+        out.putInt("computerIndex", computerIndex);
+        out.putParcelableArrayList("deviceFiles", deviceFiles);
         out.putParcelableArrayList("draft", new ArrayList<>(draft.keySet()));
         out.putString("destinationLink", destinationLink);
         if (destinationFile != null) {
@@ -189,6 +215,7 @@ public final class MainActivity extends Activity {
         addTab(Page.SEND, "Send");
         addTab(Page.RECEIVE, "Receive");
         addTab(Page.LINKS, "Links");
+        addTab(Page.DEVICES, "ComputerTab");
         View space = new View(this);
         navigation.addView(space, new LinearLayout.LayoutParams(0, 1, 1));
         android.widget.ImageView settings = new android.widget.ImageView(this);
@@ -206,6 +233,7 @@ public final class MainActivity extends Activity {
             case SEND: renderSend(); break;
             case RECEIVE: renderReceive(); break;
             case LINKS: renderLinks(); break;
+            case DEVICES: renderDevices(); break;
         }
     }
 
@@ -218,9 +246,202 @@ public final class MainActivity extends Activity {
             scroll.scrollTo(0, 0);
         });
         tab.setTextColor(page == target ? INK : MUTED);
+        if (target == Page.DEVICES) tab.setContentDescription(copy.text("MyComputer"));
         tab.setBackground(shape(page == target ? 0xFFE9EAE7 : PAPER, 0, 10));
         tab.setPadding(dp(11), 0, dp(11), 0);
         navigation.addView(tab, new LinearLayout.LayoutParams(-2, dp(42)));
+    }
+
+    private void sharedToComputer(Intent intent) {
+        if (intent == null || !(Intent.ACTION_SEND.equals(intent.getAction()) || Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction()))) return;
+        if (pushing) { notice(copy.text("DeviceSending"), false); return; }
+        page = Page.DEVICES;
+        deviceFiles.clear();
+        CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+        deviceText = text == null || text.length() > DeviceWire.MAX_TEXT ? "" : text.toString();
+        if (text != null && text.length() > DeviceWire.MAX_TEXT) notice(copy.text("DeviceSelectionTooLarge"), true);
+        readDeviceFiles(intent);
+        try {
+            if (Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())) {
+                ArrayList<android.os.Parcelable> list = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+                if (list != null) for (var item : list) if (item instanceof Uri uri) addDeviceFile(uri);
+            } else if (intent.getParcelableExtra(Intent.EXTRA_STREAM) instanceof Uri uri) addDeviceFile(uri);
+        } catch (android.os.BadParcelableException ignored) { }
+    }
+
+    private void readDeviceFiles(Intent intent) {
+        ClipData items = intent.getClipData();
+        if (items == null) addDeviceFile(intent.getData());
+        else for (int i = 0; i < items.getItemCount(); i++) addDeviceFile(items.getItemAt(i).getUri());
+    }
+
+    private void addDeviceFile(Uri uri) {
+        if (uri == null || !"content".equals(uri.getScheme()) || deviceFiles.contains(uri)) return;
+        if (deviceFiles.size() >= DeviceWire.MAX_FILES) { notice(copy.text("DeviceSelectionTooLarge"), true); return; }
+        deviceFiles.add(uri);
+    }
+
+    private void renderDevices() {
+        add(content, heading(copy.text("MyComputer")), 0);
+        List<DeviceTransfer.Device> computers = DeviceBook.read(this);
+        boolean busy = pairing || pushing;
+        if (!computers.isEmpty()) {
+            computerIndex = Math.min(computerIndex, computers.size() - 1);
+            LinearLayout transfer = card();
+            Spinner computersInput = choice(computers.stream().map(DeviceTransfer.Device::name).toArray(String[]::new), computerIndex,
+                index -> computerIndex = index);
+            computersInput.setEnabled(!busy);
+            add(transfer, computersInput, 0);
+            EditText input = field(copy.text("DeviceMessageHint"), deviceText);
+            input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+            input.setGravity(Gravity.TOP | Gravity.START);
+            input.setMinLines(2);
+            input.setMaxLines(5);
+            input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(DeviceWire.MAX_TEXT)});
+            input.setEnabled(!busy);
+            add(transfer, input, 8);
+            if (!deviceFiles.isEmpty()) {
+                TextView files = action(copy.count(deviceFiles.size()) + "  ×", false, () -> { deviceFiles.clear(); render(); });
+                files.setEnabled(!busy);
+                add(transfer, files, 5);
+            }
+            TextView pick = action(copy.text("AddFiles"), false, () -> {
+                Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                try { startActivityForResult(picker, PICK_DEVICE_FILES); }
+                catch (android.content.ActivityNotFoundException ex) { notice(copy.text("PickingFailed"), true); }
+            });
+            pick.setEnabled(!busy);
+            add(transfer, pick, 5);
+            TextView push = action(copy.text(pushing ? "DeviceSending" : "SendToComputer"), true, () -> pushDevice(computers.get(computerIndex)));
+            push.setEnabled(!busy && (!deviceFiles.isEmpty() || !deviceText.trim().isEmpty()));
+            input.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
+                @Override public void onTextChanged(CharSequence value, int start, int before, int count) {
+                    deviceText = value.toString();
+                    push.setEnabled(!busy && (!deviceFiles.isEmpty() || !deviceText.trim().isEmpty()));
+                }
+                @Override public void afterTextChanged(Editable value) {}
+            });
+            add(transfer, push, 8);
+            add(content, transfer, 16);
+            TextView remove = action(copy.text("ForgetDevice"), false, () -> forget(computers.get(computerIndex)));
+            remove.setEnabled(!busy);
+            add(content, remove, 5);
+        }
+
+        if (computers.size() < 8) {
+            LinearLayout pair = card();
+            add(pair, label(copy.text("PhonePairHint"), 14, MUTED), 0);
+            EditText code = field(copy.text("PairCode"), deviceCode);
+            code.setSingleLine(true);
+            code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            code.setEnabled(!busy);
+            add(pair, code, 10);
+            code.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
+                @Override public void onTextChanged(CharSequence value, int start, int before, int count) { deviceCode = value.toString(); }
+                @Override public void afterTextChanged(Editable value) {}
+            });
+            TextView join = action(copy.text(pairing ? "Pairing" : "PairDevice"), computers.isEmpty(), () -> pairDevice(deviceCode));
+            join.setEnabled(!busy);
+            add(pair, join, 7);
+            TextView scan = action(copy.text("ScanPairQr"), false, () -> new IntentIntegrator(this)
+                .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE).setPrompt(copy.text("ScanPairQr"))
+                .setBeepEnabled(false).setBarcodeImageEnabled(false).initiateScan());
+            scan.setEnabled(!busy);
+            add(pair, scan, 5);
+            add(content, pair, 14);
+        }
+    }
+
+    private void pairDevice(String entered) {
+        if (pairing) return;
+        String code;
+        try { code = DeviceTransfer.normalizeCode(entered); }
+        catch (IllegalArgumentException ex) { notice(copy.text("InvalidPairCode"), true); return; }
+        if (!code.equals(pairingCode)) {
+            pairingCode = code;
+            pairingId = DeviceWire.hex(DeviceWire.random(16));
+        }
+        String id = pairingId;
+        pairing = true;
+        render();
+        io.execute(() -> {
+            boolean saved = false;
+            try {
+                DeviceTransfer.Device device = new DeviceTransfer().pair(code, Build.MODEL, id);
+                DeviceBook.remember(getApplicationContext(), device);
+                saved = true;
+            } catch (Exception ignored) { }
+            boolean success = saved;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                pairing = false;
+                if (success) {
+                    computerIndex = 0;
+                    deviceCode = "";
+                    pairingCode = pairingId = null;
+                    syncDeviceBackground();
+                    if (Build.VERSION.SDK_INT >= 33 && !CopyText.settings(this).getBoolean("notification_requested", false)) {
+                        CopyText.settings(this).edit().putBoolean("notification_requested", true).apply();
+                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFY_DEVICE);
+                    }
+                }
+                render();
+                notice(copy.text(success ? "DevicePaired" : "PairFailed"), !success);
+            });
+        });
+    }
+
+    private void pushDevice(DeviceTransfer.Device computer) {
+        if (pushing) return;
+        Intent request = new Intent(this, ShareService.class).setAction(ShareService.PUSH)
+            .putExtra("device", DeviceBook.id(computer)).putExtra("text", deviceText);
+        if (!deviceFiles.isEmpty()) {
+            ClipData files = ClipData.newRawUri("Passload", deviceFiles.get(0));
+            for (int i = 1; i < deviceFiles.size(); i++) files.addItem(new ClipData.Item(deviceFiles.get(i)));
+            request.setClipData(files);
+            request.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        }
+        try {
+            pushing = true;
+            startForegroundService(request);
+            render();
+        } catch (RuntimeException ex) {
+            pushing = false;
+            render();
+            notice(copy.text("DeviceSendFailed"), true);
+        }
+    }
+
+    private void deviceState() {
+        if (service == null) return;
+        pushing = service.pushing();
+        String result = service.takeDeviceResult();
+        if (result != null) {
+            if ("DeviceSent".equals(result)) { deviceFiles.clear(); deviceText = ""; }
+            notice(copy.text(result), !"DeviceSent".equals(result));
+        }
+    }
+
+    private void forget(DeviceTransfer.Device computer) {
+        new AlertDialog.Builder(this).setTitle(copy.text("ForgetDevice")).setMessage(computer.name())
+            .setNegativeButton(copy.text("Cancel"), null).setPositiveButton(copy.text("ForgetDevice"), (dialog, button) -> {
+                try {
+                    DeviceBook.forget(this, computer);
+                    syncDeviceBackground();
+                    render();
+                } catch (Exception ex) { notice(copy.text("Unavailable"), true); }
+            }).show();
+    }
+
+    private void syncDeviceBackground() {
+        Intent keep = new Intent(this, ShareService.class).setAction(ShareService.DEVICES);
+        try {
+            if (DeviceBook.shouldListen(this)) startForegroundService(keep);
+            else if (service != null) startService(keep);
+        } catch (RuntimeException ignored) { }
     }
 
     private void renderSend() {
@@ -537,7 +758,17 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        var scanned = IntentIntegrator.parseActivityResult(request, result, data);
+        if (scanned != null) {
+            if (scanned.getContents() != null) pairDevice(scanned.getContents());
+            return;
+        }
         if (result != RESULT_OK || data == null) return;
+        if (request == PICK_DEVICE_FILES) {
+            readDeviceFiles(data);
+            render();
+            return;
+        }
         if (request == PICK_FILES) {
             List<Uri> uris = new ArrayList<>();
             ClipData items = data.getClipData();
@@ -577,11 +808,17 @@ public final class MainActivity extends Activity {
 
     private void settings() {
         new AlertDialog.Builder(this).setTitle(copy.text("Settings"))
-            .setItems(new String[]{copy.text("Language"), copy.text("SoftwareLicenses")}, (dialog, choice) -> {
+            .setItems(new String[]{copy.text("Language"), copy.text("StartWithDevice"), copy.text("SoftwareLicenses")}, (dialog, choice) -> {
                 if (choice == 0) languages();
+                else if (choice == 1) new AlertDialog.Builder(this).setTitle(copy.text("StartWithDevice"))
+                    .setMultiChoiceItems(new String[]{copy.text("PairBackground")}, new boolean[]{DeviceBook.background(this)}, (box, item, on) -> {
+                        DeviceBook.setBackground(this, on);
+                        syncDeviceBackground();
+                    }).setPositiveButton(android.R.string.ok, null).show();
                 else try {
                     String text = CopyText.asset(this, "NOTICE") + "\n\n" + CopyText.asset(this, "LICENSE")
-                        + "\n\n" + CopyText.asset(this, "nanohttpd-LICENSE.txt");
+                        + "\n\n" + CopyText.asset(this, "nanohttpd-LICENSE.txt")
+                        + "\n\n" + CopyText.asset(this, "device-NOTICE.txt");
                     new AlertDialog.Builder(this).setTitle(copy.text("SoftwareLicenses")).setMessage(text)
                         .setPositiveButton(android.R.string.ok, null).show();
                 } catch (IOException ex) { notice(copy.text("Unavailable"), true); }

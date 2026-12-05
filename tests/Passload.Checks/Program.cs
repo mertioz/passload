@@ -21,6 +21,18 @@ if (args is ["--public-rtc-fixture", var rtcDirectory])
     return;
 }
 
+if (args is ["--devices-check"])
+{
+    await DeviceCheck.RunAsync();
+    return;
+}
+
+if (args is ["--devices-fixture", var fixtureDirectory, var mode] && mode is "lan" or "relay")
+{
+    await DeviceCheck.FixtureAsync(fixtureDirectory, mode);
+    return;
+}
+
 var passed = 0;
 void Check(bool condition, string label)
 {

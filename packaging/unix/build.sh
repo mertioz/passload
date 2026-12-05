@@ -13,7 +13,7 @@ install_licenses() {
   local destination=$1
   mkdir -p "$destination/third-party"
   install -m 0644 "$repo_dir/LICENSE" "$repo_dir/NOTICE" "$destination/"
-  install -m 0644 "$repo_dir/licenses/"{ASP.NET-Notices,DotNet-MIT,DotNet-Notices,Mono.Nat-MIT}.txt "$destination/third-party/"
+  install -m 0644 "$repo_dir/licenses/"{ASP.NET-Notices,DotNet-MIT,DotNet-Notices,Mono.Nat-MIT,QRCoder-MIT}.txt "$destination/third-party/"
 }
 
 mkdir -p "$out"

@@ -10,6 +10,7 @@
      <RadioButton x:Name="SendNav" Tag="Send" Content="{DynamicResource Text.Send}" GroupName="Navigation" Style="{StaticResource Nav}" Checked="Navigate"/>
      <RadioButton x:Name="ReceiveNav" Tag="Receive" Content="{DynamicResource Text.Receive}" GroupName="Navigation" Style="{StaticResource Nav}" Checked="Navigate"/>
      <RadioButton x:Name="LinksNav" Tag="Links" GroupName="Navigation" Style="{StaticResource Nav}" Checked="Navigate" AutomationProperties.Name="{DynamicResource Text.ActiveLinks}"><StackPanel Orientation="Horizontal"><AccessText Text="{DynamicResource Text.Links}"/><AccessText x:Name="NavCount"/></StackPanel></RadioButton>
+     <RadioButton x:Name="DevicesNav" Tag="Devices" Content="{DynamicResource Text.Devices}" GroupName="Navigation" Style="{StaticResource Nav}" Checked="Navigate"/>
     </StackPanel>
     <RadioButton x:Name="NetNav" Tag="Network" GroupName="Navigation" Style="{StaticResource Nav}" Checked="Navigate" ToolTip="{DynamicResource Text.Settings}" AutomationProperties.Name="{DynamicResource Text.Settings}" HorizontalAlignment="Right" VerticalAlignment="Center">
      <Path Width="16" Height="16" Stretch="Uniform" Stroke="{StaticResource Ink}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 1,4 H 10 M 14,4 H 19 M 1,12 H 4 M 8,12 H 19 M 10,1 V 7 M 6,9 V 15"/>
@@ -73,6 +74,14 @@
      <DockPanel x:Name="DownloadPanel" Visibility="Collapsed" Margin="0,14,0,0"><Button DockPanel.Dock="Right" Content="{DynamicResource Text.Cancel}" Click="CancelReceive"/>
       <StackPanel VerticalAlignment="Center" Margin="0,0,12,0"><TextBlock x:Name="DownloadText" Style="{StaticResource Hint}"/><ProgressBar x:Name="DownloadProgress" Height="3" Foreground="{StaticResource Ink}" Margin="0,6,0,0"/></StackPanel>
      </DockPanel>
+    </StackPanel>
+    <StackPanel x:Name="DevicesPage" Visibility="Collapsed">
+     <TextBlock Text="{DynamicResource Text.Devices}" Style="{StaticResource Title}"/>
+     <TextBlock Text="{DynamicResource Text.DesktopPairHint}" Style="{StaticResource Hint}" Margin="0,8,0,15"/>
+     <Button x:Name="PairButton" Content="{DynamicResource Text.PairDevice}" Click="PairPhone" Style="{StaticResource Primary}" HorizontalAlignment="Left"/>
+     <StackPanel x:Name="DeviceCards" Margin="0,14,0,0"/>
+     <CheckBox x:Name="DeviceStartupToggle" Content="{DynamicResource Text.StartWithDevice}" Click="ToggleDeviceStartup" Margin="0,2,0,10"/>
+     <StackPanel x:Name="LastDelivery"/>
     </StackPanel>
     <StackPanel x:Name="NetworkPage" Visibility="Collapsed">
      <TextBlock Text="{DynamicResource Text.Settings}" Style="{StaticResource Title}"/>

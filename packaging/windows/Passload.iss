@@ -40,3 +40,14 @@ Source: "..\..\NOTICE"; DestDir: "{app}"
 
 [Icons]
 Name: "{autoprograms}\Passload"; Filename: "{app}\Passload.exe"; WorkingDir: "{app}"
+
+[Code]
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var Command: String;
+begin
+  if CurUninstallStep = usUninstall then begin
+    if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'PassloadDevices', Command) and
+      (CompareText(Command, '"' + ExpandConstant('{app}\Passload.exe') + '" --background') = 0) then
+      RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'PassloadDevices');
+  end;
+end;

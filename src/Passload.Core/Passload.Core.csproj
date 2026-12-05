@@ -5,6 +5,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Mono.Nat" Version="3.0.4" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
     <EmbeddedResource Include="Recipient.html" />
     <EmbeddedResource Include="../../LICENSE" LogicalName="Passload.LICENSE" />
     <EmbeddedResource Include="../../NOTICE" LogicalName="Passload.NOTICE" />

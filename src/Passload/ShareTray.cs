@@ -24,22 +24,22 @@ internal sealed class ShareTray : IDisposable
         _icon.MouseDoubleClick += (_, args) => { if (args.Button == Forms.MouseButtons.Left) reopen(); };
     }
 
-    public void Update(bool hidden, int links, bool busy)
+    public void Update(bool hidden, int links, bool busy, bool devices)
     {
         if (_disposed) return;
         SetAwake(links > 0);
-        if (!hidden || links == 0 && !busy)
+        if (!hidden || links == 0 && !busy && !devices)
         {
             _icon.Visible = false;
             return;
         }
-        _icon.Text = links > 0 ? Locale.Text(links == 1 ? "TrayLinksOne" : "TrayLinksMany", links) : Locale.Text("TrayBusy");
+        var description = links > 0 ? Locale.Text(links == 1 ? "TrayLinksOne" : "TrayLinksMany", links) : Locale.Text(busy ? "TrayBusy" : "PairBackground");
+        _icon.Text = description[..Math.Min(description.Length, 63)];
         _menu.Items[0].Text = Locale.Text("OpenPassload");
         _menu.Items[1].Text = Locale.Text("QuitPassload");
         if (_icon.Visible) return;
         _icon.Visible = true;
-        _icon.ShowBalloonTip(3500, Locale.Text("TrayBackground"), Locale.Text("TrayReopenHint"),
-            Forms.ToolTipIcon.Info);
+        if (busy || links > 0) _icon.ShowBalloonTip(3500, Locale.Text("TrayBackground"), Locale.Text("TrayReopenHint"), Forms.ToolTipIcon.Info);
     }
 
     private void SetAwake(bool required)

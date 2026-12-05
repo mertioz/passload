@@ -26,7 +26,7 @@ internal static class AppUpdate
         return new UpdatePackage(asset.Version, file, asset.Sha256);
     }
 
-    public static async Task StartInstallerAsync(UpdatePackage update, bool reopen, CancellationToken stop)
+    public static async Task StartInstallerAsync(UpdatePackage update, string presentation, CancellationToken stop)
     {
         var marker = Path.ChangeExtension(update.File, ".ready");
         var apply = Path.ChangeExtension(update.File, ".apply");
@@ -40,7 +40,7 @@ internal static class AppUpdate
         start.ArgumentList.Add("--install-update");
         start.ArgumentList.Add(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
         start.ArgumentList.Add(update.Hash);
-        start.ArgumentList.Add(reopen ? "show" : "stay-closed");
+        start.ArgumentList.Add(presentation);
         using var installer = Process.Start(start) ?? throw new IOException(Locale.Text("UpdateStartFailed"));
         var elapsed = Stopwatch.StartNew();
         while (!File.Exists(marker))
@@ -53,7 +53,7 @@ internal static class AppUpdate
         File.WriteAllText(apply, "");
     }
 
-    public static int Install(int previousId, string hash, bool reopen)
+    public static int Install(int previousId, string hash, string presentation)
     {
         var source = Environment.ProcessPath!;
         if (!Path.GetDirectoryName(source)!.Equals(Folder, StringComparison.OrdinalIgnoreCase) ||
@@ -84,13 +84,14 @@ internal static class AppUpdate
             target = original;
             File.Move(temporary, target, overwrite: true);
             RefreshInstalledVersion(target);
-            if (reopen) Restart(target, "--updated");
+            if (presentation == "show") Restart(target, "--updated");
+            if (presentation == "background") Restart(target, "--updated-background");
             return 0;
         }
         catch
         {
-            if (reopen && target is not null)
-                try { Restart(target, "--update-incomplete"); } catch { }
+            if (target is not null && presentation is "show" or "background")
+                try { Restart(target, presentation == "show" ? "--update-incomplete" : "--update-incomplete-background"); } catch { }
             return 1;
         }
         finally

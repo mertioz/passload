@@ -13,6 +13,7 @@ if (args is [] or ["--help"] or ["-h"])
         passload [options] {Locale.Text("CliFileArg")} [{Locale.Text("CliFileArg")} ...]
         passload --receive {Locale.Text("CliLinkArg")} {Locale.Text("CliDestinationArg")}
         passload --check-update
+        passload --pair | --devices | --forget-device ID | --listen-devices
         passload --license
 
         --local              {Locale.Text("CliLocal")}
@@ -57,6 +58,16 @@ using var terminate = OperatingSystem.IsWindows() ? null : PosixSignalRegistrati
 
 try
 {
+    if (args is ["--listen-devices"])
+    {
+        await DeviceCommands.ListenAsync(stop.Token);
+        return 0;
+    }
+    if (args is ["--pair"] or ["--devices"] or ["--forget-device", _])
+    {
+        await DeviceCommands.RunAsync(args, stop.Token);
+        return 0;
+    }
     if (args is ["--check-update"])
     {
         await PortableUpdates.CheckNowAsync(stop.Token);

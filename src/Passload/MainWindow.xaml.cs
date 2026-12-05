@@ -43,6 +43,10 @@ public partial class MainWindow : Window
         if (WindowsPackage.HasIdentity) FirewallButton.Visibility = Visibility.Collapsed;
         _internet = new InternetSharing(Surface, _sharing);
         _tray = new ShareTray(Reopen, ExitFromTray);
+        _devices = new DeviceInbox(Path.Combine(AppData, "device-inbox"));
+        _devices.Changed += OnDevicesChanged;
+        _devices.Delivered += OnDeviceDelivery;
+        DeviceStartupToggle.IsChecked = _settings.DeviceStartup != false;
         SendNav.IsChecked = true;
         PortInput.Text = _settings.Port.ToString();
         ManualInput.Text = _settings.Manual;
@@ -60,9 +64,11 @@ public partial class MainWindow : Window
         ReceivePage.Visibility = tag == "Receive" ? Visibility.Visible : Visibility.Collapsed;
         LinksPage.Visibility = tag == "Links" ? Visibility.Visible : Visibility.Collapsed;
         NetworkPage.Visibility = tag == "Network" ? Visibility.Visible : Visibility.Collapsed;
+        DevicesPage.Visibility = tag == "Devices" ? Visibility.Visible : Visibility.Collapsed;
         NoticeBox.Visibility = Visibility.Collapsed;
         if (tag == "Links") RefreshLinks();
         if (tag == "Network") DisplayNetwork();
+        if (tag == "Devices") RenderDevices();
         MainScroll.ScrollToTop();
     }
 
@@ -199,7 +205,9 @@ public partial class MainWindow : Window
     private void RefreshLinks()
     {
         var active = _sharing.Active.Where(s => !_internet.IsStarting(s.Token)).ToArray();
-        _tray.Update(!IsVisible, active.Length, _creating || _receiveTask is not null);
+        var paired = _devices.Devices.Count > 0 || _devices.Invitation is not null;
+        _tray.Update(!IsVisible, active.Length, _creating || _receiveTask is not null, paired);
+        _timer.Interval = !IsVisible && active.Length == 0 && !HasTransferWork ? TimeSpan.FromMinutes(1) : TimeSpan.FromSeconds(2);
         var key = string.Join('/', active.Select(s => s.Token + (_internet.IsOffline(s.Token) ? "-" : "+")));
         if (key == _lastLinks)
         {
@@ -334,7 +342,15 @@ public partial class MainWindow : Window
         _ => ex.Message
     };
 
-    private bool HasWork => _creating || _receiveTask is not null || _sharing.Active.Length != 0;
+    private bool HasTransferWork => _creating || _receiveTask is not null || _sharing.Active.Length != 0 || _devices.IsReceiving;
+    private bool HasDeviceListener => _devices.Devices.Count != 0 || _devices.Invitation is not null;
+    private bool HasWork => HasTransferWork || HasDeviceListener;
+
+    internal void StartInTray()
+    {
+        if (HasDeviceListener) RefreshLinks();
+        else _ = QuitAsync();
+    }
 
     public void Reopen()
     {
@@ -362,7 +378,7 @@ public partial class MainWindow : Window
     private async void ExitFromTray()
     {
         if (_closing || _installingUpdate) return;
-        if (HasWork && MessageBox.Show(Locale.Text("ConfirmQuit"),
+        if (HasTransferWork && MessageBox.Show(Locale.Text("ConfirmQuit"),
             Locale.Text("QuitPassload"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         await QuitAsync();
     }
@@ -371,6 +387,7 @@ public partial class MainWindow : Window
     {
         _readyToClose = true;
         _timer.Stop();
+        _devicePopup?.Close();
         _tray.Dispose();
     }
 
@@ -384,6 +401,7 @@ public partial class MainWindow : Window
         _receiveStop?.Cancel();
         try
         {
+            await _devices.DisposeAsync();
             if (_receiveTask is { } work) { try { await work; } catch { } }
             if (_createTask is { } creating) { try { await creating; } catch { } }
             await _internet.DisposeAsync();
