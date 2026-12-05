@@ -1,5 +1,5 @@
 workflows:
-  passload-ios-store:
+  passload-ios-store: &passload-ios-archive
     name: Passload iOS — archive App Store
     instance_type: mac_mini_m2
     max_build_duration: 30
@@ -22,6 +22,21 @@ workflows:
     artifacts:
       - ios/build/ios/ipa/*.ipa
       - build/ios/ipa/*.ipa
+
+  passload-ios-upload:
+    <<: *passload-ios-archive
+    name: Passload iOS — envoi vers App Store Connect
+    inputs:
+      app_store_connect_integration:
+        description: Nom de l’intégration App Store Connect dans Codemagic
+        type: string
+    integrations:
+      app_store_connect: ${{ inputs.app_store_connect_integration }}
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false
 
   passload-ios-preview:
     name: Passload iOS — vérifications et captures
