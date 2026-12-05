@@ -39,9 +39,13 @@ def encoded(value):
 
 
 def make_token():
-    key = serialization.load_pem_private_key(
-        os.environ["APP_STORE_CONNECT_PRIVATE_KEY"].encode(), password=None
-    )
+    value = os.environ["APP_STORE_CONNECT_PRIVATE_KEY"].strip().replace("\\n", "\n")
+    if value.startswith("@file:"):
+        value = Path(value.removeprefix("@file:")).read_text().strip()
+    key_bytes = value.encode()
+    if not value.startswith("-----BEGIN "):
+        key_bytes = base64.b64decode("".join(value.split()), validate=True)
+    key = serialization.load_pem_private_key(key_bytes, password=None)
     now = int(time.time())
     header = {"alg": "ES256", "kid": os.environ["APP_STORE_CONNECT_KEY_IDENTIFIER"], "typ": "JWT"}
     claims = {"iss": os.environ["APP_STORE_CONNECT_ISSUER_ID"], "iat": now,
