@@ -20,6 +20,7 @@ L’APK signé s’installe sur Android 8 ou une version ultérieure.
 
 | Format | x64 | ARM64 |
 | --- | --- | --- |
+| CachyOS avec KDE Plasma | [Installateur graphique .run](https://github.com/mertioz/passload/releases/latest/download/passload-linux-x64.run) | — |
 | Debian et Ubuntu | [.deb](https://github.com/mertioz/passload/releases/latest/download/passload-linux-x64.deb) | [.deb](https://github.com/mertioz/passload/releases/latest/download/passload-linux-arm64.deb) |
 | Fedora et distributions RPM | [.rpm](https://github.com/mertioz/passload/releases/latest/download/passload-linux-x64.rpm) | [.rpm](https://github.com/mertioz/passload/releases/latest/download/passload-linux-arm64.rpm) |
 | Archive portable | [.tar.gz](https://github.com/mertioz/passload/releases/latest/download/passload-linux-x64.tar.gz) | [.tar.gz](https://github.com/mertioz/passload/releases/latest/download/passload-linux-arm64.tar.gz) |
@@ -113,13 +114,23 @@ L’onglet **Recevoir** ouvre aussi les anciens liens GitHub Pages avec le lecte
 
 ## Linux et macOS
 
+### CachyOS avec KDE Plasma
+
+Téléchargez le fichier `.run` pour x64. Dans Dolphin, si nécessaire, ouvrez **Propriétés → Droits d’accès** et cochez **Est exécutable**. Double-cliquez sur le fichier et choisissez **Exécuter**. L’installateur contient Passload, ajoute son icône au menu des applications et ouvre la fenêtre. L’installation se fait dans votre compte, sans `sudo`. Elle utilise Python 3, PySide6 (paquet `pyside6`) et systemd utilisateur.
+
+Dans **Envoyer**, déposez les fichiers, choisissez le réseau et la durée, puis cliquez sur **Créer le lien**. Gardez la fenêtre ouverte pendant le partage. **Recevoir** permet d’enregistrer un fichier ou un ZIP à partir d’un lien complet.
+
+À chaque ouverture, puis toutes les heures pendant la session, Passload recherche sur GitHub les mises à jour de l’interface et du moteur Linux x64. Le minuteur `passload-cachyos-update.timer` fonctionne aussi fenêtre fermée. Passload vérifie l’empreinte SHA-256 avant le remplacement. Les opérations en cours conservent leur version. Si une publication propose uniquement l’archive portable, seul le moteur est mis à jour. Sans Internet, la version locale reste disponible. Pour désinstaller, faites un clic droit sur Passload dans le menu KDE et choisissez **Désinstaller Passload**.
+
+### Autres formats
+
 Installez le paquet adapté à votre système et à votre architecture. Debian et Ubuntu utilisent le `.deb`, Fedora et les distributions compatibles le `.rpm`, et macOS le `.pkg`. Les paquets Linux enregistrent Passload dans le gestionnaire de paquets et ajoutent une entrée au menu des applications. Chaque plateforme propose aussi une archive portable.
 
 Dans le terminal, lancez `passload document.pdf photo.jpg` pour partager en HTTPS ou ajoutez `--local` pour le réseau local. Depuis une archive extraite, lancez `./passload`. Laissez le terminal ouvert pendant le partage. Pour recevoir avec vérification de l’empreinte, utilisez `passload --receive 'LIEN' destination`. Avec plusieurs fichiers, `destination` reçoit le ZIP. `passload --help` affiche les options. Le terminal utilise la langue du système. Pour la changer, lancez par exemple `PASSLOAD_LANGUAGE=ja passload --help`.
 
 Passload vérifie GitHub au démarrage d’un partage ou d’une réception, puis toutes les heures. L’édition portable vérifie le SHA-256 et se met à jour après le transfert. `passload --check-update` lance une vérification manuelle. Pour les éditions installées, la commande récupère et vérifie le paquet que le gestionnaire du système peut installer.
 
-Les paquets et archives Linux sont attestés par Sigstore. Vérifiez votre téléchargement avec `gh attestation verify fichier -R mertioz/passload`.
+Les paquets Debian et RPM et les archives portables Linux sont attestés par Sigstore. Vérifiez votre téléchargement avec `gh attestation verify fichier -R mertioz/passload`.
 
 ## Compiler et vérifier
 
@@ -134,6 +145,15 @@ dotnet publish src/Passload/Passload.csproj -c Release -r win-x64 -p:PublishProf
 Les tests locaux vérifient notamment l’expiration, la révocation, les réponses HTTPS, le ZIP et les redirections simulées. L’option `--network` du programme de vérification teste aussi l’interface réseau et l’ouverture temporaire d’un port avec un fichier de démonstration. Le workflow **Installateurs Passload** construit et vérifie les installations Windows, Linux et macOS. [Confidentialité](PRIVACY.md)
 
 Le workflow manuel **Partage par IP publique** vérifie un lien de démonstration depuis un autre réseau. Il bloque les téléchargements HTTPS pendant le test WebRTC, puis désactive WebRTC pour vérifier le secours sur la même adresse.
+
+### Construire l’installateur CachyOS
+
+Le script `packaging/unix/build.sh` produit aussi `passload-linux-x64.run` pour la cible `linux-x64` avec un compilateur C et Python 3.11 ou ultérieur. Pour utiliser directement une archive de confiance produite localement, exécutez les commandes suivantes à la racine du dépôt. Les tests utilisent un profil temporaire et simulent les commandes de gestion de la session.
+
+```bash
+python3 -IB packaging/cachyos/build.py --archive chemin/vers/passload-linux-x64.tar.gz
+python3 -B packaging/cachyos/check.py ./Installer-Passload-CachyOS.run --gui --units
+```
 
 ### Compiler Android
 

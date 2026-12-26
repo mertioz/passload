@@ -72,3 +72,12 @@ mv -- "$rpm_stage/usr/share/doc/passload" "$rpm_stage/usr/share/licenses/passloa
 rpmbuild -bb --target "$rpm_arch" --define "_topdir $work/rpm" \
   --define "passload_source $rpm_stage" --define "passload_version $version" "$source_dir/passload.spec"
 cp "$work/rpm/RPMS/$rpm_arch/passload-$version-1.$rpm_arch.rpm" "$out/passload-$rid.rpm"
+
+if [[ "$rid" == linux-x64 ]]; then
+  # Include the desktop installer in the existing Linux release artifacts.
+  python3 -IB "$repo_dir/packaging/cachyos/build.py" \
+    --archive "$out/passload-$rid.tar.gz" --output "$out/passload-$rid.run"
+  if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+    python3 -B "$repo_dir/packaging/cachyos/check.py" "$out/passload-$rid.run"
+  fi
+fi
