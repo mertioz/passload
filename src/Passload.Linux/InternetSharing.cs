@@ -1,0 +1,177 @@
+using System.IO;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Passload.Core;
+
+namespace Passload.Linux;
+
+internal sealed class InternetSharing(ShareService publicShares) : IAsyncDisposable
+{
+    private readonly Dictionary<string, TaskCompletionSource> _starting = new();
+    private readonly HashSet<string> _offline = new();
+    private readonly HashSet<string> _publicSessions = new();
+    private Process? _view;
+    private TransferServer? _source;
+    private Task<TransferServer>? _reader;
+    private Uri? _engine;
+    private bool _booted;
+    private DateTimeOffset? _idleSince;
+    public bool IsStarting(string token) => _starting.ContainsKey(token);
+    public bool IsOffline(string token) => _offline.Contains(token);
+    private static Uri LegacyViewer { get; } = ReadViewer();
+
+    private static Uri ReadViewer()
+    {
+        var configured = Environment.GetEnvironmentVariable("PASSLOAD_VIEWER_URL");
+        if (Uri.TryCreate(configured, UriKind.Absolute, out var url) && url.UserInfo == "" && url.AbsolutePath.EndsWith('/') &&
+            url.Query == "" && url.Fragment == "" && (url.Scheme == "https" || (url.Scheme == "http" && url.Host == "127.0.0.1"))) return url;
+        return new Uri("https://mertioz.github.io/passload/recevoir/");
+    }
+
+    public static bool IsLegacyLink(string text, out Uri? uri) =>
+        Uri.TryCreate(text.Trim(), UriKind.Absolute, out uri) && uri.Scheme == LegacyViewer.Scheme &&
+        uri.Authority == LegacyViewer.Authority && uri.UserInfo.Length == 0 && uri.Query.Length == 0 &&
+        uri.AbsolutePath.TrimEnd('/') == LegacyViewer.AbsolutePath.TrimEnd('/') &&
+        Regex.IsMatch(uri.Fragment, @"^#p2\.[A-Za-z0-9_-]{87}\.[A-Za-z0-9_-]{43}\.\d{10,13}$");
+
+    public async Task PreparePublicAsync(Share share, CancellationToken stop)
+    {
+        _idleSince = null;
+        _publicSessions.Add(share.Token);
+        var connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _starting.Add(share.Token, connected);
+        try
+        {
+            await EnsureEngineAsync(stop);
+            stop.ThrowIfCancellationRequested();
+            Post(share.WebRtcStartMessage(sharedPage: false));
+            Post(share.WebRtcStartMessage(sharedPage: true));
+            await connected.Task.WaitAsync(TimeSpan.FromSeconds(17), stop);
+        }
+        catch (Exception) when (!stop.IsCancellationRequested)
+        {
+            RemovePublic(share.Token);
+            _offline.Add(share.Token);
+        }
+        finally { _starting.Remove(share.Token); }
+    }
+
+    public Uri? PublicPreview(Share share) => share.UsesPublicWebRtc && _source is not null
+        ? new Uri($"http://127.0.0.1:{_source.Port}/s/{share.Token}") : null;
+
+    public async Task<Uri> LegacyReaderUriAsync(Uri invitation, CancellationToken stop)
+    {
+        var start = _reader ??= TransferServer.StartAsync(new ShareCatalog(), 0, [], loopbackOnly:true, cancellation:stop, browserEngine:true);
+        try
+        {
+            var reader = await start;
+            return new Uri($"http://127.0.0.1:{reader.Port}/recevoir/{invitation.Fragment}");
+        }
+        catch { if (ReferenceEquals(start,_reader)) _reader = null; throw; }
+    }
+
+    private async Task EnsureEngineAsync(CancellationToken stop)
+    {
+        if (_booted) return;
+        await ReleaseEngineAsync();
+        _source = await TransferServer.StartAsync(new ShareCatalog(), 0, [], loopbackOnly:true, cancellation:stop,
+            browserEngine:true, publicShares:publicShares.FindPublicWebRtc);
+        _engine = new Uri($"http://127.0.0.1:{_source.Port}/engine/host");
+        using var script = new StreamReader(typeof(App).Assembly.GetManifestResourceStream("Passload.Linux.webengine.py")!);
+        var view = Process.Start(new ProcessStartInfo("/usr/bin/python3")
+        {
+            ArgumentList = { "-IB", "-c", script.ReadToEnd(), _engine.AbsoluteUri },
+            RedirectStandardInput = true, RedirectStandardOutput = true
+        })!;
+        _view = view;
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = ReadEvents(view, started);
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(18), stop);
+            _booted = true;
+        }
+        catch { await ReleaseEngineAsync(); throw; }
+    }
+
+    private async Task ReadEvents(Process view, TaskCompletionSource started)
+    {
+        try
+        {
+            while (await view.StandardOutput.ReadLineAsync() is { } line && _view == view)
+            {
+                using var doc = JsonDocument.Parse(line);
+                var msg = doc.RootElement;
+                var token = msg.GetProperty("token").GetString() ?? "";
+                switch (msg.GetProperty("op").GetString())
+                {
+                    case "boot": started.TrySetResult(); break;
+                    case "online":
+                        _offline.Remove(token);
+                        if (_starting.TryGetValue(token, out var waiter)) waiter.TrySetResult();
+                        break;
+                    case "failed":
+                    case "offline":
+                        _offline.Add(token);
+                        if (_starting.TryGetValue(token, out var pending)) pending.TrySetException(new IOException());
+                        break;
+                    case "download":
+                        publicShares.FindPublicWebRtc(token)?.RecordWebRtcDownload(msg.GetProperty("file").GetInt32(),
+                            msg.GetProperty("address").GetString(), relayed:false);
+                        break;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or JsonException or KeyNotFoundException) { }
+        if (_view != view) return;
+        _booted = false;
+        _offline.UnionWith(_publicSessions);
+        var error = new IOException(Locale.Text("EngineStopped"));
+        started.TrySetException(error);
+        foreach (var waiter in _starting.Values) waiter.TrySetException(error);
+    }
+
+    private void Post(object message)
+    {
+        try { _view?.StandardInput.WriteLine(JsonSerializer.Serialize(message)); }
+        catch (IOException) { _booted = false; }
+    }
+    public void RemovePublic(string token)
+    {
+        _offline.Remove(token);
+        if (_publicSessions.Remove(token) && _booted) Post(new {op="stop", token});
+    }
+
+    public async Task CollectAsync(bool creating)
+    {
+        foreach (var token in _publicSessions.Where(token => publicShares.FindPublicWebRtc(token) is null).ToArray())
+            RemovePublic(token);
+        if (_offline.Count != 0)
+            _offline.IntersectWith(publicShares.Active.Select(s => s.Token));
+        if (creating || _view is null || _publicSessions.Count != 0) { _idleSince = null; return; }
+        _idleSince ??= DateTimeOffset.UtcNow;
+        if (DateTimeOffset.UtcNow - _idleSince > TimeSpan.FromSeconds(15)) await ReleaseEngineAsync();
+    }
+    private async Task ReleaseEngineAsync()
+    {
+        _booted = false;
+        if (_view is { } view)
+        {
+            _view = null;
+            view.StandardInput.Close();
+            try { await view.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(3)); }
+            catch (TimeoutException) { if (!view.HasExited) view.Kill(); }
+            view.Dispose();
+        }
+        if (_source is { } source) { _source = null; await source.DisposeAsync(); }
+    }
+    public async ValueTask DisposeAsync()
+    {
+        await ReleaseEngineAsync();
+        if (_reader is { } start && !start.IsFaulted && !start.IsCanceled)
+        {
+            try { var reader = await start; await reader.DisposeAsync(); }
+            catch (OperationCanceledException) { }
+        }
+    }
+}

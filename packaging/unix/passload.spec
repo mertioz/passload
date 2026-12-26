@@ -9,6 +9,7 @@ Summary: Temporary direct file sharing
 License: Apache-2.0
 URL: https://github.com/mertioz/passload
 AutoReqProv: no
+Recommends: libX11, libICE, libSM, fontconfig, libXrandr, xdg-utils
 Requires: glibc, libgcc, libstdc++, krb5-libs, libicu, openssl-libs, zlib, ca-certificates
 
 %description

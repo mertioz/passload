@@ -1,0 +1,126 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ x:Class="Passload.Linux.MainWindow" Title="{DynamicResource Text.WindowTitle}" Width="740" Height="620"
+ MinWidth="540" MinHeight="455" WindowStartupLocation="CenterScreen" Icon="/icon.png">
+ <Grid x:Name="Surface" RowDefinitions="61,*,Auto">
+
+  <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="26,0">
+   <Grid>
+    <StackPanel HorizontalAlignment="Left" Orientation="Horizontal" VerticalAlignment="Center">
+     <RadioButton x:Name="SendNav" Tag="Send" Content="{DynamicResource Text.Send}" GroupName="Navigation" Classes="Nav" IsCheckedChanged="Navigate"/>
+     <RadioButton x:Name="ReceiveNav" Tag="Receive" Content="{DynamicResource Text.Receive}" GroupName="Navigation" Classes="Nav" IsCheckedChanged="Navigate"/>
+     <RadioButton x:Name="LinksNav" Tag="Links" GroupName="Navigation" Classes="Nav" IsCheckedChanged="Navigate" AutomationProperties.Name="{DynamicResource Text.ActiveLinks}"><StackPanel Orientation="Horizontal"><AccessText Text="{DynamicResource Text.Links}"/><AccessText x:Name="NavCount"/></StackPanel></RadioButton>
+     <RadioButton x:Name="DevicesNav" Tag="Devices" Content="{DynamicResource Text.Devices}" GroupName="Navigation" Classes="Nav" IsCheckedChanged="Navigate"/>
+    </StackPanel>
+    <RadioButton x:Name="NetNav" Tag="Network" GroupName="Navigation" Classes="Nav" IsCheckedChanged="Navigate" ToolTip.Tip="{DynamicResource Text.Settings}" AutomationProperties.Name="{DynamicResource Text.Settings}" HorizontalAlignment="Right" VerticalAlignment="Center">
+     <Path Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Ink}" StrokeThickness="1.6" StrokeLineCap="Round" Data="M 1,4 H 10 M 14,4 H 19 M 1,12 H 4 M 8,12 H 19 M 10,1 V 7 M 6,9 V 15"/>
+    </RadioButton>
+   </Grid>
+  </Border>
+  <ScrollViewer x:Name="MainScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+   <Grid MaxWidth="500" Margin="24,30,24,24">
+    <StackPanel x:Name="SendPage">
+     <TextBlock Text="{DynamicResource Text.ShareFiles}" Classes="Title"/>
+     <Border x:Name="FileCard" DragDrop.AllowDrop="True" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="12" Background="{DynamicResource Panel}" Margin="0,22,0,14">
+      <StackPanel>
+       <Grid x:Name="DropZone" MinHeight="170" Background="Transparent" PointerReleased="DropZoneClick" Cursor="Hand">
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+         <Path Stroke="{DynamicResource Ink}" StrokeThickness="1.6" StrokeLineCap="Round" Data="M 12,16 V 2 M 6,8 L 12,2 L 18,8 M 2,16 V 20 Q 2,23 5,23 H 19 Q 22,23 22,20 V 16" HorizontalAlignment="Center" Width="25" Height="25" Stretch="Uniform"/>
+         <TextBlock Text="{DynamicResource Text.DropFiles}" FontSize="20" FontWeight="SemiBold" Margin="0,11,0,6" HorizontalAlignment="Center"/>
+         <Button Content="{DynamicResource Text.BrowseFiles}" Classes="TextAction" Click="BrowseFiles" HorizontalAlignment="Center"/>
+        </StackPanel>
+       </Grid>
+       <DockPanel x:Name="SelectionHeader" IsVisible="False" Margin="14,10,14,4">
+        <Button x:Name="AddMoreButton" DockPanel.Dock="Right" Content="{DynamicResource Text.AddFiles}" Classes="TextAction" Click="BrowseFiles"/>
+        <TextBlock x:Name="DraftCount" Classes="Hint"/>
+       </DockPanel>
+       <ScrollViewer x:Name="DraftScroll" MaxHeight="195" Margin="14,0,14,10" IsVisible="False" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="DraftRows"/></ScrollViewer>
+      </StackPanel>
+     </Border>
+     <Grid ColumnDefinitions="190,*,Auto" RowDefinitions="Auto,Auto" x:Name="OptionsCard" Margin="0,0,0,14">
+
+
+      <TextBlock Text="{DynamicResource Text.LinkType}" Classes="Hint" Margin="0,0,0,4"/>
+      <TextBlock Grid.Column="2" Text="{DynamicResource Text.Expiration}" Classes="Hint" Margin="0,0,0,4"/>
+      <ComboBox x:Name="ConnectionMode" HorizontalAlignment="Stretch" Grid.Row="1" SelectedIndex="0" AutomationProperties.Name="{DynamicResource Text.LinkType}">
+       <ComboBoxItem Content="{DynamicResource Text.PublicNetwork}" ToolTip.Tip="{DynamicResource Text.PublicNetworkHint}"/>
+       <ComboBoxItem x:Name="PrivateMode" Content="{DynamicResource Text.PrivateNetwork}" ToolTip.Tip="{DynamicResource Text.PrivateNetworkHint}"/>
+      </ComboBox>
+      <Button x:Name="DraftDetailsButton" Grid.Row="1" Grid.Column="1" Content="{DynamicResource Text.ShareDetails}" Click="EditDraftDetails"
+       Classes="TextAction" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="5,0"/>
+      <ComboBox x:Name="Duration" MinWidth="104" Grid.Row="1" Grid.Column="2" SelectedIndex="1" AutomationProperties.Name="{DynamicResource Text.LinkLifetime}">
+       <ComboBoxItem Content="{DynamicResource Text.FifteenMinutes}" Tag="15"/><ComboBoxItem Content="{DynamicResource Text.OneHour}" Tag="60"/><ComboBoxItem Content="{DynamicResource Text.OneDay}" Tag="1440"/><ComboBoxItem Content="{DynamicResource Text.SevenDays}" Tag="10080"/>
+      </ComboBox>
+     </Grid>
+     <Button x:Name="CreateButton" Content="{DynamicResource Text.CreateLink}" Click="CreateShare" Classes="Primary" IsEnabled="False"/>
+     <TextBlock Text="{DynamicResource Text.ShareInBackground}" Classes="Hint" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+    </StackPanel>
+    <StackPanel x:Name="LinksPage" IsVisible="False">
+     <DockPanel>
+      <Button DockPanel.Dock="Right" Content="{DynamicResource Text.History}" Classes="TextAction" Click="OpenDownloadHistory" VerticalAlignment="Center"/>
+      <TextBlock Text="{DynamicResource Text.ActiveLinks}" Classes="Title"/>
+     </DockPanel>
+     <StackPanel x:Name="LinkCards" Margin="0,20,0,0"/>
+    </StackPanel>
+    <StackPanel x:Name="ReceivePage" IsVisible="False">
+     <TextBlock Text="{DynamicResource Text.ReceiveFiles}" Classes="Title"/>
+     <TextBlock Text="{DynamicResource Text.SenderLink}" Classes="Hint" Margin="0,24,0,6"/>
+     <TextBox x:Name="ReceiveUrl" AutomationProperties.Name="{DynamicResource Text.ReceivedLink}" TextChanged="ReceiveUrlChanged"/>
+     <Button x:Name="InspectButton" Content="{DynamicResource Text.OpenLink}" Classes="Primary" Margin="0,12,0,0" Click="InspectLink"/>
+     <Border x:Name="IncomingCard" Classes="Card" Margin="0,16,0,0" IsVisible="False"><StackPanel>
+      <DockPanel><Button x:Name="ZipButton" Content="{DynamicResource Text.DownloadZip}" DockPanel.Dock="Right" Click="DownloadZip"/><TextBlock x:Name="IncomingSummary" Classes="SectionTitle"/></DockPanel>
+      <StackPanel x:Name="IncomingRows" Margin="0,10,0,0"/>
+     </StackPanel></Border>
+     <DockPanel x:Name="DownloadPanel" IsVisible="False" Margin="0,14,0,0"><Button DockPanel.Dock="Right" Content="{DynamicResource Text.Cancel}" Click="CancelReceive"/>
+      <StackPanel VerticalAlignment="Center" Margin="0,0,12,0"><TextBlock x:Name="DownloadText" Classes="Hint"/><ProgressBar x:Name="DownloadProgress" Height="3" Foreground="{DynamicResource Ink}" Margin="0,6,0,0"/></StackPanel>
+     </DockPanel>
+    </StackPanel>
+    <StackPanel x:Name="DevicesPage" IsVisible="False">
+     <TextBlock Text="{DynamicResource Text.Devices}" Classes="Title"/>
+     <TextBlock Text="{DynamicResource Text.DesktopPairHint}" Classes="Hint" Margin="0,8,0,15"/>
+     <Button x:Name="PairButton" Content="{DynamicResource Text.PairDevice}" Click="PairPhone" Classes="Primary" HorizontalAlignment="Left"/>
+     <StackPanel x:Name="DeviceCards" Margin="0,14,0,0"/>
+     <CheckBox x:Name="DeviceStartupToggle" Content="{DynamicResource Text.StartWithDevice}" Click="ToggleDeviceStartup" Margin="0,2,0,10"/>
+     <StackPanel x:Name="LastDelivery"/>
+    </StackPanel>
+    <StackPanel x:Name="NetworkPage" IsVisible="False">
+     <TextBlock Text="{DynamicResource Text.Settings}" Classes="Title"/>
+     <WrapPanel Margin="0,20,0,0">
+      <StackPanel Width="195" Margin="0,0,12,0">
+       <TextBlock Text="{DynamicResource Text.Language}" Classes="Hint" Margin="0,0,0,4"/>
+       <ComboBox x:Name="LanguagePicker" AutomationProperties.Name="{DynamicResource Text.Language}" SelectionChanged="LanguageChanged"/>
+      </StackPanel>
+      <StackPanel Width="140">
+       <TextBlock Text="{DynamicResource Text.Theme}" Classes="Hint" Margin="0,0,0,4"/>
+       <ComboBox x:Name="ThemePicker" AutomationProperties.Name="{DynamicResource Text.Theme}" SelectionChanged="ThemeChanged">
+        <ComboBoxItem Content="{DynamicResource Text.DayTheme}"/>
+        <ComboBoxItem Content="{DynamicResource Text.NightTheme}"/>
+       </ComboBox>
+      </StackPanel>
+     </WrapPanel>
+     <TextBlock Text="{DynamicResource Text.Connection}" FontSize="19" FontWeight="SemiBold" Margin="0,24,0,0"/>
+     <TextBlock Text="{DynamicResource Text.PortForwardingHint}" Classes="Hint" Margin="0,6,0,0"/>
+     <Expander HorizontalContentAlignment="Stretch" Header="{DynamicResource Text.AdvancedSettings}" Margin="0,18,0,0"><StackPanel Margin="3,12,3,0">
+      <TextBlock x:Name="LocalAddressText" Classes="Hint"/><TextBlock x:Name="IPv6Text" Classes="Hint" Margin="0,3,0,8"/>
+      <WrapPanel><Button Content="{DynamicResource Text.Refresh}" Click="RefreshNetwork" Margin="0,0,6,4"/><Button x:Name="RouterButton" Content="{DynamicResource Text.OpenRouter}" Click="OpenRouter" Margin="0,0,6,4"/></WrapPanel>
+      <Grid ColumnDefinitions="110,10,*" Margin="0,10,0,10">
+       <StackPanel><TextBlock Text="{DynamicResource Text.LocalTcpPort}" Classes="Hint"/><TextBox x:Name="PortInput" Margin="0,4,0,0" AutomationProperties.Name="{DynamicResource Text.LocalTcpPort}"/></StackPanel>
+       <StackPanel Grid.Column="2"><TextBlock Text="{DynamicResource Text.ManualAddress}" Classes="Hint"/><TextBox x:Name="ManualInput" Margin="0,4,0,0" AutomationProperties.Name="{DynamicResource Text.ManualAddress}"/></StackPanel>
+      </Grid>
+      <TextBlock Text="{DynamicResource Text.CertificateDomain}" Classes="Hint" Margin="0,0,0,4"/>
+      <TextBox x:Name="PublicHostInput" Margin="0,0,0,10" AutomationProperties.Name="{DynamicResource Text.CertificateDomain}"
+     />
+      <WrapPanel><Button Content="{DynamicResource Text.Save}" Click="SaveNetwork" Margin="0,0,6,4"/><Button x:Name="FirewallButton" Content="{DynamicResource Text.Firewall}" Click="RequestFirewall" Margin="0,0,0,4"/></WrapPanel>
+     </StackPanel></Expander>
+     <WrapPanel Margin="0,16,0,0">
+      <Button x:Name="CheckUpdateButton" Content="{DynamicResource Text.CheckUpdates}" Click="CheckUpdate" Margin="0,0,8,4"/>
+      <Button Content="{DynamicResource Text.SoftwareLicenses}" Classes="TextAction" Click="ShowLicenses" Margin="0,0,0,4"/>
+     </WrapPanel>
+    </StackPanel>
+   </Grid>
+  </ScrollViewer>
+  <Border x:Name="NoticeBox" Grid.Row="2" Background="{DynamicResource Notice}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="20,9" IsVisible="False"><DockPanel>
+   <Button DockPanel.Dock="Right" Content="×" Classes="TextAction" ToolTip.Tip="{DynamicResource Text.DismissMessage}" Click="DismissNotice"/>
+   <TextBlock x:Name="NoticeText" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="14" />
+  </DockPanel></Border>
+ </Grid>
+</Window>

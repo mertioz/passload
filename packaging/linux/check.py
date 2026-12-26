@@ -4,7 +4,6 @@ import hashlib
 import io
 import json
 from pathlib import Path
-import runpy
 import subprocess
 import sys
 import tempfile
@@ -34,7 +33,7 @@ def check(installer, root):
             call("daemon-reload"), call("enable", "--now", install.TIMER.name),
             call("is-active", "--quiet", install.TIMER.name)])
         subprocess.run(["desktop-file-validate", install.DESKTOP], check=True)
-        assert str(install.APP / "gui.py") in install.DESKTOP.read_text()
+        assert str(install.ENGINE) in install.DESKTOP.read_text() and "--desktop" in install.DESKTOP.read_text()
         assert " --update" in install.SERVICE.read_text()
         assert "OnCalendar=hourly" in install.TIMER.read_text()
         assert "Persistent=true" in install.TIMER.read_text()
@@ -58,7 +57,7 @@ def check(installer, root):
     for valid in (False, True):
         if valid:
             asset["digest"] = "sha256:" + hashlib.sha256(payload).hexdigest()
-        with patch.object(install, "fetch", side_effect=[io.BytesIO(json.dumps(release).encode()),
+        with patch.object(install, "fetch", side_effect=[io.BytesIO(json.dumps([dict(release, tag_name="linux-" + release["tag_name"])]).encode()),
                                                         io.BytesIO(payload)]):
             try:
                 install.update()
@@ -70,25 +69,6 @@ def check(installer, root):
     assert install.desktop_version() == original
     assert (install.APP / "gui.py").read_bytes() == Path(install.__file__).with_name("gui.py").read_bytes()
 
-    if "--gui" in sys.argv:
-        from PySide6.QtWidgets import QApplication
-        app = QApplication([])
-        gui = runpy.run_path(str(install.APP / "gui.py"))
-        with patch.object(gui["QProcess"], "start") as start:
-            window = gui["Passload"]()
-            window.show()
-            app.processEvents()
-            start.assert_called_once_with("systemctl", ["--user", "start", install.SERVICE.name])
-            window.checked(1)
-            assert window.check.isEnabled() and "locale" in window.status.text()
-            window.select([install.ICON])
-            window.action.click()
-            start.assert_called_with(str(install.ENGINE), ["--local", "--duration", "1h",
-                                                           "--", str(install.ICON)])
-            window.pages.setCurrentIndex(0)
-            window.receive.click()
-            assert window.source.isVisible() and not window.action.isEnabled()
-            window.close()
     install.remove()
     install.systemctl.assert_has_calls([call("disable", "--now", install.TIMER.name),
                                       call("stop", install.SERVICE.name), call("daemon-reload")])

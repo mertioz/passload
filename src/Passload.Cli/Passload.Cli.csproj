@@ -8,4 +8,11 @@
   <ItemGroup>
     <ProjectReference Include="../Passload.Core/Passload.Core.csproj" />
   </ItemGroup>
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+    <Version>1.7.5</Version>
+    <DefineConstants>$(DefineConstants);LINUX_DESKTOP</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+    <ProjectReference Include="../Passload.Linux/Passload.Linux.csproj" />
+  </ItemGroup>
 </Project>

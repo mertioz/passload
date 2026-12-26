@@ -5,6 +5,11 @@ using Passload.Core;
 
 Locale.Use(Environment.GetEnvironmentVariable("PASSLOAD_LANGUAGE"));
 
+#if LINUX_DESKTOP
+if (args is ["--desktop", ..] or ["--tray"])
+    return Passload.Linux.App.Run(args);
+#endif
+
 if (args is [] or ["--help"] or ["-h"])
 {
     Console.WriteLine($"""

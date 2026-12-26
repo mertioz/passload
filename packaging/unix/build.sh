@@ -13,6 +13,9 @@ install_licenses() {
   local destination=$1
   mkdir -p "$destination/third-party"
   install -m 0644 "$repo_dir/LICENSE" "$repo_dir/NOTICE" "$destination/"
+  if [[ "$rid" == linux-* ]]; then
+    install -m 0644 "$repo_dir/licenses/"{Barlow-OFL,Linux-MIT}.txt "$destination/third-party/"
+  fi
   install -m 0644 "$repo_dir/licenses/"{ASP.NET-Notices,DotNet-MIT,DotNet-Notices,Mono.Nat-MIT,QRCoder-MIT}.txt "$destination/third-party/"
 }
 
@@ -56,6 +59,7 @@ Section: net
 Priority: optional
 Maintainer: mertioz <mertioz@users.noreply.github.com>
 Depends: libc6, libgcc-s1, libstdc++6, libgssapi-krb5-2, zlib1g, libicu70 | libicu72 | libicu74 | libicu76 | libicu78, libssl3t64 | libssl3, ca-certificates
+Recommends: libx11-6, libice6, libsm6, libfontconfig1, libxrandr2, xdg-utils
 Homepage: https://github.com/mertioz/passload
 Description: Temporary direct file sharing
  Create temporary HTTPS download links for the files you choose to share.
@@ -73,11 +77,10 @@ rpmbuild -bb --target "$rpm_arch" --define "_topdir $work/rpm" \
   --define "passload_source $rpm_stage" --define "passload_version $version" "$source_dir/passload.spec"
 cp "$work/rpm/RPMS/$rpm_arch/passload-$version-1.$rpm_arch.rpm" "$out/passload-$rid.rpm"
 
-if [[ "$rid" == linux-x64 ]]; then
-  # Include the desktop installer in the existing Linux release artifacts.
-  python3 -IB "$repo_dir/packaging/cachyos/build.py" \
-    --archive "$out/passload-$rid.tar.gz" --output "$out/passload-$rid.run"
-  if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
-    python3 -B "$repo_dir/packaging/cachyos/check.py" "$out/passload-$rid.run"
-  fi
+# Include both architectures in the existing Linux Sigstore attestation.
+python3 -IB "$repo_dir/packaging/linux/build.py" \
+  --archive "$out/passload-$rid.tar.gz" --output "$out/passload-$rid.run"
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  python3 -B "$repo_dir/packaging/linux/check.py" "$out/passload-$rid.run"
+  dotnet run --project "$repo_dir/tests/Passload.LinuxChecks" -c Release -- "$work/screens"
 fi

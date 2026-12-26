@@ -16,7 +16,7 @@ Le code temporaire établit une clé d’association distincte, conservée local
 
 ## Données conservées sur l’appareil
 
-Sous Windows, Passload enregistre localement les paramètres de connexion et l’historique des transferts terminés. L’historique contient le nom du partage, le nom du fichier, l’heure, le mode de transfert et l’adresse IP du destinataire quand elle est observable. Il est limité aux 5 000 derniers transferts des 30 derniers jours. Vous pouvez retirer l’historique de l’appareil en supprimant les journaux de Passload après avoir fermé l’application.
+Sous Windows et Linux, Passload enregistre localement les paramètres de connexion et l’historique des transferts terminés. L’historique contient le nom du partage, le nom du fichier, l’heure, le mode de transfert et l’adresse IP du destinataire quand elle est observable. Il est limité aux 5 000 derniers transferts des 30 derniers jours. Vous pouvez retirer l’historique de l’appareil en supprimant les journaux de Passload après avoir fermé l’application.
 
 Sous Android, les 200 dernières entrées de téléchargement de chaque lien actif sont gardées en mémoire. Quand le fournisseur de documents ne communique pas la taille d’un fichier, une copie temporaire est créée dans le cache de l’application. Cette copie est supprimée à la fin du partage ou au prochain démarrage du service après une interruption.
 

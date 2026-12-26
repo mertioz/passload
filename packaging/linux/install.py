@@ -1,9 +1,13 @@
 """User installation, also included as the entry point of the executable zip."""
+import fcntl
 import hashlib
 import json
 import os
 from pathlib import Path
+import platform
 import re
+import shutil
+import time
 import subprocess
 import sys
 import tempfile
@@ -15,7 +19,11 @@ CONFIG = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
 APP = DATA / "passload-cachyos"
 ENGINE = APP / "passload"
 UI_VERSION = APP / "desktop-version"
-ASSET = "passload-linux-x64.run"
+# Keep the 1.7.4 directory and timer names during migration.
+ARCH = {"x86_64": "x64", "aarch64": "arm64"}[platform.machine()]
+ASSET = f"passload-linux-{ARCH}.run"
+WATCH = CONFIG / "autostart/passload-linux-update.desktop"
+STARTUP = CONFIG / "autostart/site.aymen.Passload.Desktop.desktop"
 REPO = "mertioz/passload"
 DESKTOP = DATA / "applications/site.aymen.Passload.CachyOS.desktop"
 UNITS = CONFIG / "systemd/user"
@@ -56,12 +64,15 @@ def fetch(url):
 
 
 def update():
-    with fetch(f"https://api.github.com/repos/{REPO}/releases/latest") as response:
-        release = json.loads(response.read(2 * 1024 * 1024))
+    with fetch(f"https://api.github.com/repos/{REPO}/releases?per_page=30") as response:
+        releases = json.loads(response.read(4 * 1024 * 1024))
+    candidates = []
+    for entry in releases:
+        match = re.fullmatch(r"(linux-)?v([0-9]+\.[0-9]+\.[0-9]+)", entry["tag_name"])
+        if match and not entry.get("draft") and not entry.get("prerelease"):
+            candidates.append((tuple(map(int, match[2].split("."))), entry))
+    latest, release = max(candidates, key=lambda item: item[0])
     tag = release["tag_name"]
-    if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag) or release.get("prerelease") or release.get("draft"):
-        raise ValueError("Version GitHub incorrecte.")
-    latest = tuple(map(int, tag[1:].split(".")))
     engine = version(ENGINE)
     if latest <= min(desktop_version(), engine):
         return
@@ -104,7 +115,7 @@ def systemctl(*args):
 
 
 def register():
-    command = "/usr/bin/python3 -IB " + desktop_arg(APP / "gui.py")
+    command = desktop_arg(ENGINE) + " --desktop"
     write(DESKTOP, f"""[Desktop Entry]
 Type=Application
 Name=Passload
@@ -141,9 +152,22 @@ Unit={SERVICE.name}
 [Install]
 WantedBy=timers.target
 """.encode())
-    systemctl("daemon-reload")
-    systemctl("enable", "--now", TIMER.name)
-    systemctl("is-active", "--quiet", TIMER.name)
+    try:
+        systemctl("daemon-reload")
+        systemctl("enable", "--now", TIMER.name)
+        systemctl("is-active", "--quiet", TIMER.name)
+        WATCH.unlink(missing_ok=True)
+    except (OSError, RuntimeError, subprocess.TimeoutExpired):
+        # Desktops without a systemd user manager use XDG autostart.
+        write(WATCH, f"""[Desktop Entry]
+Type=Application
+Name=Passload Updates
+Exec=/usr/bin/python3 -IB {desktop_arg(APP / "install.py")} --watch
+Terminal=false
+""".encode())
+        subprocess.Popen(["/usr/bin/python3", "-IB", APP / "install.py", "--watch"],
+                         cwd=Path.home(), start_new_session=True, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def install(package, expected=None):
@@ -184,67 +208,81 @@ def install(package, expected=None):
 
 
 def remove():
-    systemctl("disable", "--now", TIMER.name)
-    systemctl("stop", SERVICE.name)
+    managed = not WATCH.exists()
+    WATCH.unlink(missing_ok=True)
+    if managed:
+        systemctl("disable", "--now", TIMER.name)
+        systemctl("stop", SERVICE.name)
+    if STARTUP.exists() and str(ENGINE) in STARTUP.read_text():
+        STARTUP.unlink()
     for path in (TIMER, SERVICE, DESKTOP):
         path.unlink(missing_ok=True)
-    systemctl("daemon-reload")
+    if managed:
+        systemctl("daemon-reload")
     if LINK.is_symlink() and LINK.readlink() == ENGINE:
         LINK.unlink()
     for name in ("passload", ".passload.update.lock", "install.py", "gui.py", "icon.png", "desktop-version",
                  "LICENSE", "NOTICE", "third-party/DotNet-MIT.txt", "third-party/DotNet-Notices.txt",
                  "third-party/Mono.Nat-MIT.txt", "third-party/QRCoder-MIT.txt",
-                 "third-party/ASP.NET-Notices.txt"):
+                 "third-party/ASP.NET-Notices.txt", "third-party/Barlow-OFL.txt", "third-party/Linux-MIT.txt", ".watch.lock", ".update.lock"):
         (APP / name).unlink(missing_ok=True)
     for folder in (APP / "third-party", APP):
         if folder.is_dir() and not any(folder.iterdir()):
             folder.rmdir()
 
 
-def main():
-    if sys.argv[1:] == ["--update"]:
-        update()
-        return 0
+def watch():
+    with (APP / ".watch.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        while WATCH.exists():
+            for _ in range(60):
+                time.sleep(60)
+                if not WATCH.exists():
+                    return
+            subprocess.run(["/usr/bin/python3", "-IB", APP / "install.py", "--update"])
+
+
+def message(text, question=False):
+    if shutil.which("kdialog"):
+        return subprocess.call(["kdialog", "--title", "Passload", "--yesno" if question else "--sorry", text]) == 0
+    if shutil.which("zenity"):
+        return subprocess.call(["zenity", "--question" if question else "--info", "--title=Passload", "--text", text]) == 0
     try:
-        from PySide6.QtWidgets import QApplication, QMessageBox, QProgressDialog
-        from PySide6.QtCore import Qt
-    except ImportError:
-        subprocess.run(["kdialog", "--error", "Passload nécessite le paquet CachyOS pyside6."])
-        return 1
-    app = QApplication(sys.argv[:1])
-    app.setApplicationName("Passload")
-    app.setQuitOnLastWindowClosed(False)
+        from tkinter import messagebox
+        return (messagebox.askyesno if question else messagebox.showinfo)("Passload", text)
+    except Exception:
+        print(text, file=sys.stderr)
+        return False
+
+
+def main():
     if os.getuid() == 0:
-        QMessageBox.warning(None, "Passload", "Ouvre cet installateur dans ta session sans sudo.")
+        message("Ouvre cet installateur dans ta session sans sudo.")
         return 1
-    uninstall = sys.argv[1:] == ["--remove"]
-    if uninstall and QMessageBox.question(None, "Passload",
-            "Retirer Passload et ses mises à jour automatiques de cette session ?",
-            defaultButton=QMessageBox.No) != QMessageBox.Yes:
+    if sys.argv[1:] == ["--watch"]:
+        watch()
         return 0
-    progress = QProgressDialog("Désinstallation de Passload…" if uninstall else
-                               "Installation de Passload…", "", 0, 0)
-    progress.setCancelButton(None)
-    progress.setWindowFlag(Qt.WindowCloseButtonHint, False)
-    progress.setMinimumWidth(340)
-    progress.show()
-    app.processEvents()
+    if sys.argv[1:] == ["--update"]:
+        with (APP / ".update.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            update()
+        return 0
+    uninstall = sys.argv[1:] == ["--remove"]
     try:
         if uninstall:
-            remove()
-        else:
-            with zipfile.ZipFile(sys.argv[0]) as package:
-                install(package)
+            if message("Désinstaller Passload et ses mises à jour automatiques ?", question=True):
+                remove()
+            return 0
+        with zipfile.ZipFile(sys.argv[0]) as package:
+            install(package)
     except Exception as exc:
-        progress.close()
-        QMessageBox.critical(None, "Passload", f"Opération incomplète.\n{exc}")
+        message(f"Opération incomplète.\n{exc}")
         return 1
-    progress.close()
-    if uninstall:
-        QMessageBox.information(None, "Passload", "Passload a été désinstallé.")
-        return 0
     os.chdir(Path.home())
-    os.execv("/usr/bin/python3", ["python3", "-IB", str(APP / "gui.py")])
+    os.execv(ENGINE, [str(ENGINE), "--desktop"])
 
 
 if __name__ == "__main__":

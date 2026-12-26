@@ -20,10 +20,10 @@ L’APK signé s’installe sur Android 8 ou une version ultérieure.
 
 | Format | x64 | ARM64 |
 | --- | --- | --- |
-| CachyOS avec KDE Plasma | [Installateur graphique .run](https://github.com/mertioz/passload/releases/latest/download/passload-linux-x64.run) | — |
-| Debian et Ubuntu | [.deb](https://github.com/mertioz/passload/releases/latest/download/passload-linux-x64.deb) | [.deb](https://github.com/mertioz/passload/releases/latest/download/passload-linux-arm64.deb) |
-| Fedora et distributions RPM | [.rpm](https://github.com/mertioz/passload/releases/latest/download/passload-linux-x64.rpm) | [.rpm](https://github.com/mertioz/passload/releases/latest/download/passload-linux-arm64.rpm) |
-| Archive portable | [.tar.gz](https://github.com/mertioz/passload/releases/latest/download/passload-linux-x64.tar.gz) | [.tar.gz](https://github.com/mertioz/passload/releases/latest/download/passload-linux-arm64.tar.gz) |
+| Installateur graphique 1.7.5, dont CachyOS | [.run](https://github.com/mertioz/passload/releases/download/linux-v1.7.5/passload-linux-x64.run) | [.run](https://github.com/mertioz/passload/releases/download/linux-v1.7.5/passload-linux-arm64.run) |
+| Debian et Ubuntu | [.deb](https://github.com/mertioz/passload/releases/download/linux-v1.7.5/passload-linux-x64.deb) | [.deb](https://github.com/mertioz/passload/releases/download/linux-v1.7.5/passload-linux-arm64.deb) |
+| Fedora et distributions RPM | [.rpm](https://github.com/mertioz/passload/releases/download/linux-v1.7.5/passload-linux-x64.rpm) | [.rpm](https://github.com/mertioz/passload/releases/download/linux-v1.7.5/passload-linux-arm64.rpm) |
+| Archive portable | [.tar.gz](https://github.com/mertioz/passload/releases/download/linux-v1.7.5/passload-linux-x64.tar.gz) | [.tar.gz](https://github.com/mertioz/passload/releases/download/linux-v1.7.5/passload-linux-arm64.tar.gz) |
 
 ### macOS
 
@@ -36,9 +36,9 @@ L’APK signé s’installe sur Android 8 ou une version ultérieure.
 
 ![Fenêtre principale de Passload](docs/passload.png)
 
-Passload est disponible en français, anglais, allemand, espagnol, japonais et chinois simplifié. Sous Windows, choisissez une langue dans **Paramètres → Langue**. Les pages de réception suivent la langue du navigateur.
+Passload est disponible en français, anglais, allemand, espagnol, japonais et chinois simplifié. Sous Windows et Linux, choisissez une langue dans **Paramètres → Langue**. Les pages de réception suivent la langue du navigateur.
 
-Sous Windows et Android, **Paramètres → Thème** permet de choisir **Jour** ou **Nuit**. Le thème Jour est activé au premier lancement et Passload mémorise votre choix.
+Sous Windows, Linux et Android, **Paramètres → Thème** permet de choisir **Jour** ou **Nuit**. Le thème Jour est activé au premier lancement et Passload mémorise votre choix.
 
 ## Envoyer sous Windows
 
@@ -82,11 +82,11 @@ Le projet iOS se génère avec `bash ios/prepare.sh` sur un Mac avec XcodeGen. L
 
 ## Envoyer directement sur le bureau de son ordinateur
 
-1. Sur Windows, choisissez **Appareils → Associer un appareil**. Sur Linux ou macOS, lancez `passload --pair` dans le terminal. Le code à 16 caractères est valable dix minutes.
+1. Sur Windows et Linux, choisissez **Appareils → Associer un appareil**. Sur macOS, lancez `passload --pair` dans le terminal. Le code à 16 caractères est valable dix minutes.
 2. Sur Android, ouvrez **PC** et scannez le QR code ou saisissez ce code. Vous pourrez ensuite envoyer du texte, un lien ou des fichiers à cet ordinateur. Vous pouvez aussi choisir **Passload** depuis le menu **Partager** d’une autre application Android.
 3. Le contenu arrive sur le bureau de l’ordinateur. Passload ajoute la date locale au nom du fichier reçu ou au nom du dossier s’il y a plusieurs éléments. Sous Windows, **Ouvrir** lance le fichier ou le dossier directement depuis la notification. La croix en haut à droite ferme la notification.
 
-L’association est enregistrée sur les deux appareils. Le bouton **Renommer** change le nom affiché du téléphone dans **Appareils** sous Windows, ou de l’ordinateur dans l’onglet **PC** sous Android. Sur Windows, **Appareils** permet aussi de gérer le lancement à la connexion. Sous Linux et macOS, `--pair` installe l’écoute au démarrage de la session utilisateur, avec XDG Autostart ou un LaunchAgent. `passload --devices` liste les appareils, `passload --rename-device ID "Nom"` change leur nom local et `passload --forget-device ID` révoque une association. Sous Android, **Paramètres → Lancer Passload au démarrage** gère le service en arrière-plan après le déverrouillage.
+L’association est enregistrée sur les deux appareils. Le bouton **Renommer** change le nom affiché du téléphone dans **Appareils** sous Windows et Linux, ou de l’ordinateur dans l’onglet **PC** sous Android. Sur Windows et Linux, **Appareils** permet aussi de gérer le lancement à la connexion. Sous Linux et macOS, `--pair` installe l’écoute au démarrage de la session utilisateur, avec XDG Autostart ou un LaunchAgent. `passload --devices` liste les appareils, `passload --rename-device ID "Nom"` change leur nom local et `passload --forget-device ID` révoque une association. Sous Android, **Paramètres → Lancer Passload au démarrage** gère le service en arrière-plan après le déverrouillage.
 
 Les deux appareils doivent être en ligne au moment de l’envoi. Sur le même réseau, la connexion directe utilise le port **47832** en UDP pour la découverte et en TCP pour le transfert. Le pare-feu de l’ordinateur doit l’autoriser sur le réseau local. Sur des réseaux séparés, le relais public Piping Server transmet les données chiffrées en continu, sans stocker les fichiers. Cette fonction ne nécessite aucune redirection de ports sur la box. L’écoute au repos ne bloque pas la veille.
 
@@ -98,7 +98,7 @@ Passload demande à la box une redirection TCP temporaire par UPnP ou NAT-PMP et
 
 Le port local par défaut est **47831**. Windows peut demander une autorisation de pare-feu pour Passload lors du premier partage public. **Connexion → Réglages avancés** permet aussi de préciser une redirection manuelle, un nom de domaine ou les réglages du pare-feu.
 
-Le mode principal nécessite une adresse IP publique joignable. Un opérateur ou un autre routeur peut bloquer les connexions entrantes. Le runtime Microsoft Edge WebView2 est nécessaire sur le PC qui envoie via WebRTC. Le téléchargement de secours HTTPS reste accessible si le runtime est absent.
+Le mode principal nécessite une adresse IP publique joignable. Un opérateur ou un autre routeur peut bloquer les connexions entrantes. Sous Windows, le runtime Microsoft Edge WebView2 est nécessaire sur le PC qui envoie via WebRTC. Le téléchargement de secours HTTPS reste accessible si le runtime est absent.
 
 L’adresse HTTPS du PC peut utiliser un certificat créé localement. Le navigateur peut alors afficher un avertissement lors du secours HTTPS. **Recevoir** vérifie l’empreinte SHA-256 incluse dans le lien et permet de télécharger dans l’application. Les téléchargements individuels HTTPS acceptent les requêtes de reprise.
 
@@ -114,23 +114,35 @@ L’onglet **Recevoir** ouvre aussi les anciens liens GitHub Pages avec le lecte
 
 ## Linux et macOS
 
-### CachyOS avec KDE Plasma
+### Application graphique Linux
 
-Téléchargez le fichier `.run` pour x64. Dans Dolphin, si nécessaire, ouvrez **Propriétés → Droits d’accès** et cochez **Est exécutable**. Double-cliquez sur le fichier et choisissez **Exécuter**. L’installateur contient Passload, ajoute son icône au menu des applications et ouvre la fenêtre. L’installation se fait dans votre compte, sans `sudo`. Elle utilise Python 3, PySide6 (paquet `pyside6`) et systemd utilisateur.
+![Fenêtre de Passload sous Linux](docs/passload-linux.png)
 
-Dans **Envoyer**, déposez les fichiers, choisissez le réseau et la durée, puis cliquez sur **Créer le lien**. Gardez la fenêtre ouverte pendant le partage. **Recevoir** permet d’enregistrer un fichier ou un ZIP à partir d’un lien complet.
+Passload Linux 1.7.5 reprend les écrans Windows et le même moteur de transfert. L’application inclut .NET et Avalonia. Elle cible les distributions GNU/Linux avec glibc, X11 ou XWayland, en x64 et ARM64. Les distributions musl et les systèmes 32 bits ne sont pas couverts.
 
-À chaque ouverture, puis toutes les heures pendant la session, Passload recherche sur GitHub les mises à jour de l’interface et du moteur Linux x64. Le minuteur `passload-cachyos-update.timer` fonctionne aussi fenêtre fermée. Passload vérifie l’empreinte SHA-256 avant le remplacement. Les opérations en cours conservent leur version. Si une publication propose uniquement l’archive portable, seul le moteur est mis à jour. Sans Internet, la version locale reste disponible. Pour désinstaller, faites un clic droit sur Passload dans le menu KDE et choisissez **Désinstaller Passload**.
+Pour une installation dans votre compte, téléchargez le fichier `.run`. Dans Dolphin, si nécessaire, activez **Propriétés → Droits d’accès → Est exécutable**. Double-cliquez sur le fichier et choisissez **Exécuter**. L’installateur utilise Python 3 et ajoute Passload au menu des applications sans `sudo`. Pour migrer de la première interface CachyOS 1.7.4, fermez-la et lancez une fois le nouveau fichier. Pour désinstaller, choisissez **Désinstaller Passload** dans le menu contextuel de l’application.
+
+- **Envoyer** accepte le glisser-déposer, plusieurs fichiers, un nom, une description, le réseau public ou privé et quatre durées.
+- **Recevoir** vérifie l’empreinte du certificat HTTPS de l’expéditeur et affiche le contenu avant le téléchargement individuel ou en ZIP.
+- **Liens** permet de copier, ouvrir, modifier ou révoquer chaque lien et de consulter les téléchargements et l’historique.
+- **Appareils** génère un QR code et un code de 16 caractères. Vous pouvez renommer ou dissocier un appareil et gérer le démarrage automatique.
+- L’icône des **Paramètres** en haut à droite ouvre la langue, le thème, la connexion, les réglages avancés, les licences et la vérification des mises à jour.
+
+Pendant une opération ou une association, fermer la fenêtre laisse Passload en arrière-plan. Relancez l’application ou utilisez l’icône de session pour la rouvrir. L’icône dépend de la prise en charge de la zone de notification sur votre bureau.
+
+Le partage WebRTC sous Linux utilise le module Python `PySide6.QtWebEngineCore` du système. Sur CachyOS, il est fourni avec PySide6 et Qt WebEngine. En son absence, le lien utilise le secours HTTPS direct. Les réglages du pare-feu s’ouvrent dans l’outil de la distribution. Passload n’en modifie pas les règles automatiquement.
+
+L’installation par `.run` vérifie les mises à jour à l’ouverture et toutes les heures pendant la session, même fenêtre fermée. Le minuteur systemd utilisateur `passload-cachyos-update.timer` conserve son nom pour la migration. Les bureaux sans gestionnaire systemd utilisateur utilisent XDG Autostart. L’installation vérifie la taille et l’empreinte SHA-256 du téléchargement. Un processus actif conserve sa version jusqu’au redémarrage. Les publications `linux-v…` sont indépendantes de la version Windows et macOS.
 
 ### Autres formats
 
 Installez le paquet adapté à votre système et à votre architecture. Debian et Ubuntu utilisent le `.deb`, Fedora et les distributions compatibles le `.rpm`, et macOS le `.pkg`. Les paquets Linux enregistrent Passload dans le gestionnaire de paquets et ajoutent une entrée au menu des applications. Chaque plateforme propose aussi une archive portable.
 
-Dans le terminal, lancez `passload document.pdf photo.jpg` pour partager en HTTPS ou ajoutez `--local` pour le réseau local. Depuis une archive extraite, lancez `./passload`. Laissez le terminal ouvert pendant le partage. Pour recevoir avec vérification de l’empreinte, utilisez `passload --receive 'LIEN' destination`. Avec plusieurs fichiers, `destination` reçoit le ZIP. `passload --help` affiche les options. Le terminal utilise la langue du système. Pour la changer, lancez par exemple `PASSLOAD_LANGUAGE=ja passload --help`.
+Dans le terminal, lancez `passload document.pdf photo.jpg` pour partager en HTTPS ou ajoutez `--local` pour le réseau local. Depuis une archive Linux extraite, lancez `./passload --desktop` pour ouvrir la fenêtre ou `./passload --help` pour les commandes. Laissez le terminal ouvert pendant le partage. Pour recevoir avec vérification de l’empreinte, utilisez `passload --receive 'LIEN' destination`. Avec plusieurs fichiers, `destination` reçoit le ZIP. `passload --help` affiche les options. Le terminal utilise la langue du système. Pour la changer, lancez par exemple `PASSLOAD_LANGUAGE=ja passload --help`.
 
 Passload vérifie GitHub au démarrage d’un partage ou d’une réception, puis toutes les heures. L’édition portable vérifie le SHA-256 et se met à jour après le transfert. `passload --check-update` lance une vérification manuelle. Pour les éditions installées, la commande récupère et vérifie le paquet que le gestionnaire du système peut installer.
 
-Les paquets Debian et RPM et les archives portables Linux sont attestés par Sigstore. Vérifiez votre téléchargement avec `gh attestation verify fichier -R mertioz/passload`.
+Les installateurs .run, les paquets Debian et RPM et les archives portables Linux de la version 1.7.5 sont attestés par Sigstore via GitHub Actions. Vérifiez votre téléchargement avec `gh attestation verify fichier -R mertioz/passload`.
 
 ## Compiler et vérifier
 
@@ -146,13 +158,14 @@ Les tests locaux vérifient notamment l’expiration, la révocation, les répon
 
 Le workflow manuel **Partage par IP publique** vérifie un lien de démonstration depuis un autre réseau. Il bloque les téléchargements HTTPS pendant le test WebRTC, puis désactive WebRTC pour vérifier le secours sur la même adresse.
 
-### Construire l’installateur CachyOS
+### Construire l’installateur Linux
 
-Le script `packaging/unix/build.sh` produit aussi `passload-linux-x64.run` pour la cible `linux-x64` avec un compilateur C et Python 3.11 ou ultérieur. Pour utiliser directement une archive de confiance produite localement, exécutez les commandes suivantes à la racine du dépôt. Les tests utilisent un profil temporaire et simulent les commandes de gestion de la session.
+Le script `packaging/unix/build.sh` produit aussi un installateur .run pour `linux-x64` et `linux-arm64` avec un compilateur C et Python 3.11 ou ultérieur. Pour utiliser directement une archive de confiance produite localement, exécutez les commandes suivantes à la racine du dépôt. Les tests utilisent un profil temporaire et simulent les commandes de gestion de la session.
 
 ```bash
-python3 -IB packaging/cachyos/build.py --archive chemin/vers/passload-linux-x64.tar.gz
-python3 -B packaging/cachyos/check.py ./Installer-Passload-CachyOS.run --gui --units
+python3 -IB packaging/linux/build.py --archive chemin/vers/passload-linux-x64.tar.gz
+python3 -B packaging/linux/check.py ./Installer-Passload-CachyOS.run --units
+dotnet run --project tests/Passload.LinuxChecks -c Release -- artifacts/linux-screens
 ```
 
 ### Compiler Android
@@ -163,4 +176,4 @@ Ouvrez le dossier `android` dans Android Studio avec le SDK Android 36 et un JDK
 
 Passload est distribué sous [licence Apache 2.0](LICENSE). Consultez le fichier [NOTICE](NOTICE) pour l’attribution et le [dossier des licences](licenses) pour les composants tiers.
 
-Sous Windows, ouvrez **Paramètres → Licences du logiciel**. Sous Linux et macOS, `passload --license` affiche le texte de la licence de Passload et son attribution.
+Sous Windows et Linux, ouvrez **Paramètres → Licences du logiciel**. Sous Linux et macOS, `passload --license` affiche le texte de la licence de Passload et son attribution.

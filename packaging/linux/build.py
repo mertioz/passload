@@ -1,4 +1,4 @@
-"""Build the offline x86_64 installer from a trusted Passload release archive."""
+"""Build the offline Linux installer from a trusted Passload release archive."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -10,19 +10,13 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-NAME = "passload-linux-x64.tar.gz"
-DEFAULT = ROOT / "artifacts/release-1.7.4/ci/passload-linux-x64" / NAME
-DIGEST = "c17b4a23cffedc5d1713a8d048dd98bc71aba74407e704568c0e84940ba29041"
 
 
-def build(archive, output, digest):
-    if platform.machine() != "x86_64":
-        raise RuntimeError("La construction exige Linux x86_64.")
+def build(archive, output):
+    if platform.machine() not in ("x86_64", "aarch64"):
+        raise RuntimeError("La construction exige Linux x86_64 ou ARM64.")
     output.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp, archive.open("rb") as source:
-        if digest and hashlib.file_digest(source, "sha256").hexdigest() != digest:
-            raise ValueError("Empreinte de l’archive différente de celle de la publication.")
-        source.seek(0)
         exe = Path(tmp) / "installer"
         subprocess.run(["cc", "-Os", "-s", "-Wall", "-Wextra", str(HERE / "bootstrap.c"),
                         "-o", str(exe)], check=True)
@@ -32,7 +26,8 @@ def build(archive, output, digest):
             out.write(HERE.parent / "unix/site.aymen.Passload.png", "icon.png")
             for name in ("passload", "LICENSE", "NOTICE", "third-party/DotNet-MIT.txt",
                          "third-party/DotNet-Notices.txt", "third-party/Mono.Nat-MIT.txt",
-                         "third-party/QRCoder-MIT.txt", "third-party/ASP.NET-Notices.txt"):
+                         "third-party/QRCoder-MIT.txt", "third-party/Barlow-OFL.txt",
+                         "third-party/Linux-MIT.txt", "third-party/ASP.NET-Notices.txt"):
                 member = tar.getmember(name)
                 if not member.isfile():
                     raise ValueError(name)
@@ -47,7 +42,7 @@ def build(archive, output, digest):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--archive", type=Path, help="Archive issue de la compilation locale")
+    parser.add_argument("--archive", type=Path, required=True, help="Archive issue de la compilation locale")
     parser.add_argument("--output", type=Path, default=ROOT / "Installer-Passload-CachyOS.run")
     args = parser.parse_args()
-    build(args.archive or DEFAULT, args.output, None if args.archive else DIGEST)
+    build(args.archive, args.output)

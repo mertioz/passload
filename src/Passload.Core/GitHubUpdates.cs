@@ -23,12 +23,18 @@ public static class GitHubUpdates
 
     public static async Task<ReleaseAsset?> CheckAsync(string assetName, CancellationToken stop)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, Latest);
+        var linux = assetName.StartsWith("passload-linux-", StringComparison.Ordinal);
+        using var request = new HttpRequestMessage(HttpMethod.Get, linux ? Latest.Replace("/latest", "?per_page=30") : Latest);
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         using var metadata = await Http.SendAsync(request, stop).ConfigureAwait(false);
         metadata.EnsureSuccessStatusCode();
-        var release = await metadata.Content.ReadFromJsonAsync<Release>(cancellationToken: stop).ConfigureAwait(false);
-        if (release?.Tag is not { } tag || !tag.StartsWith('v') || !Version.TryParse(tag[1..], out var parsed))
+        var release = linux
+            ? (await metadata.Content.ReadFromJsonAsync<Release[]>(cancellationToken: stop).ConfigureAwait(false))?
+                .Where(r => !r.Draft && !r.Prerelease && ParseTag(r.Tag, true) != null &&
+                            r.Assets?.Any(a => a.Name == assetName) == true)
+                .MaxBy(r => ParseTag(r.Tag, true))
+            : await metadata.Content.ReadFromJsonAsync<Release>(cancellationToken: stop).ConfigureAwait(false);
+        if (release?.Tag is not { } tag || ParseTag(tag, linux) is not { } parsed)
             throw new InvalidDataException(Locale.Text("UpdateVersionInvalid"));
         var next = new Version(parsed.Major, parsed.Minor, Math.Max(0, parsed.Build), Math.Max(0, parsed.Revision));
         if (next <= CurrentVersion) return null;
@@ -77,6 +83,13 @@ public static class GitHubUpdates
         }
     }
 
-    private sealed record Release([property: JsonPropertyName("tag_name")] string? Tag, Asset[]? Assets);
+    private static Version? ParseTag(string? tag, bool linux)
+    {
+        if (linux && tag?.StartsWith("linux-v", StringComparison.Ordinal) == true) tag = tag[6..];
+        return tag?.StartsWith('v') == true && Version.TryParse(tag[1..], out var parsed) ? parsed : null;
+    }
+
+    private sealed record Release([property: JsonPropertyName("tag_name")] string? Tag, Asset[]? Assets,
+        bool Draft = false, bool Prerelease = false);
     private sealed record Asset(string Name, long Size, string? Digest);
 }

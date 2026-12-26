@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Passload.Core/Passload.Core.csproj" />
+    <InternalsVisibleTo Include="Passload.LinuxChecks" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.24" />
+    <AvaloniaResource Include="../Passload/Assets/Fonts/*.ttf" Link="Fonts/%(Filename)%(Extension)" />
+    <AvaloniaResource Include="../../packaging/unix/site.aymen.Passload.png" Link="icon.png" />
+    <EmbeddedResource Include="../../licenses/*.txt" />
+    <EmbeddedResource Include="webengine.py" />
+    <EmbeddedResource Include="../Passload/Themes/Day.xaml;../Passload/Themes/Night.xaml" LogicalName="Passload.Linux.%(Filename).xaml" />
+  </ItemGroup>
+</Project>
